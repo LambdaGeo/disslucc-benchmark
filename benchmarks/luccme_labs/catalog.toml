@@ -73,21 +73,21 @@ id = "lab10"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDNeighSimpleRule + AllocationDSimpleOrdering"
 implemented = "partial"
-missing = "PotentialDNeighSimpleRule, AllocationDSimpleOrdering"
+missing = "PotentialDNeighSimpleRule"
 
 [[lab]]
 id = "lab11"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDInverseDistanceRule + AllocationDSimpleOrdering"
-implemented = "partial"
-missing = "PotentialDInverseDistanceRule, AllocationDSimpleOrdering"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab12"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDNeighInverseDistanceRule + AllocationDSimpleOrdering"
 implemented = "partial"
-missing = "PotentialDNeighInverseDistanceRule, AllocationDSimpleOrdering"
+missing = "PotentialDNeighInverseDistanceRule"
 
 [[lab]]
 id = "lab13"

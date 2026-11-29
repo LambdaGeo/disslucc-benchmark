@@ -56,6 +56,13 @@ expect = "match"
 iterations = "exact"
 max_abs_error = 1e-5
 
+[lab11]
+# lab13's allocation with PotentialDInverseDistanceRule. The potential reaches -489 where a distance
+# is near zero; the goldens keep 12 decimals and the drivers are read as float32, so the error is
+# measured relative to that range (allocation: a single cell allocated differently is an error of 1).
+expect = "match"
+max_abs_error = 1e-4
+
 [lab13]
 # lab15's demand and potential with AllocationDSimpleOrdering: no convergence loop (TerraME logs no
 # iterations), so no iterations criterion. A single cell allocated differently is an error of 1.

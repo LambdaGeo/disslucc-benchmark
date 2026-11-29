@@ -27,7 +27,9 @@ from disslucc import (
     DemandComputeThreeDates,
     DemandComputeTwoDates,
     DemandPreComputedValues,
+    InverseDistanceRuleSpec,
     LogisticRegressionSpec,
+    PotentialDInverseDistanceRule,
     PotentialDLogisticRegression,
     PotentialLinearRegression,
     PotentialSpatialLagRegression,
@@ -304,15 +306,20 @@ LAB15_DECLARED = [
 LAB15_MAX_DIFFERENCE = 300.0
 
 
-def _moju(max_difference: float, make_demand=None, extra: list[str] | None = None, make_allocation=None) -> Run:
+def _moju(max_difference: float, make_demand=None, extra: list[str] | None = None, make_allocation=None,
+          make_potential=None) -> Run:
     """DLogisticRegression + an allocation over cs_moju; `make_demand(backend)` builds the demand
-    (a table for lab15, the layers themselves for lab16 and lab17) and `make_allocation(backend, demand)`
-    the allocation (DClueSLike by default; DSimpleOrdering for lab13)."""
+    (a table for lab15, the layers themselves for lab16 and lab17), `make_potential(backend)` the potential
+    (DLogisticRegression by default) and `make_allocation(backend, demand)` the allocation (DClueSLike by
+    default; DSimpleOrdering for lab11 and lab13)."""
     cells = gpd.read_file(ref.layer("cs_moju"))
     backend, rows, cols = _grid(cells, MOJU_LUS + MOJU_DRIVERS + (extra or []))
     env = Environment(end_time=len(MOJU_YEARS) - 1)
     demand = make_demand(backend) if make_demand else DemandPreComputedValues(annual_demand=MOJU_DEMAND, land_use_types=MOJU_LUS)
-    PotentialDLogisticRegression(backend=backend, potential_data=[copy.deepcopy(MOJU_SPECS)], land_use_types=MOJU_LUS)
+    if make_potential:
+        make_potential(backend)
+    else:
+        PotentialDLogisticRegression(backend=backend, potential_data=[copy.deepcopy(MOJU_SPECS)], land_use_types=MOJU_LUS)
     allocation = make_allocation(backend, demand) if make_allocation else AllocationDClueSLike(
         backend=backend, demand=demand, land_use_types=MOJU_LUS,
         transition_matrix=[[[1, 1, 0], [0, 1, 0], [0, 0, 1]]],  # irreversible deforestation
@@ -353,6 +360,24 @@ def lab13() -> Run:
         cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
 
 
+# lab11: lab13 with PotentialDInverseDistanceRule (const * beta / distance, capped at 1).
+LAB11_SPECS = [
+    InverseDistanceRuleSpec(const=0.01, betas={"dist_estra": -0.3, "dist_br": -0.3}),
+    InverseDistanceRuleSpec(const=0.01, betas={"dist_estra": 0.3, "dist_br": 0.3}),
+    InverseDistanceRuleSpec(const=0.01, betas={}),
+]
+LAB11_DECLARED = [*[float(v) for row in MOJU_DEMAND for v in row], 0.01, -0.3, 0.3, 1.0, LAB13_MAX_DIFFERENCE]
+
+
+def lab11() -> Run:
+    return _moju(LAB13_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDInverseDistanceRule(
+                     backend=b, potential_data=[copy.deepcopy(LAB11_SPECS)], land_use_types=MOJU_LUS),
+                 make_allocation=lambda b, d: AllocationDSimpleOrdering(
+                     backend=b, demand=d, land_use_types=MOJU_LUS, land_use_no_data="o",
+                     cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
+
+
 _MOJU_NO_DEMAND = LAB15_DECLARED[len(MOJU_DEMAND) * 3:]   # betas, elasticities and allocation constants
 LAB16_DECLARED = [*_MOJU_NO_DEMAND, LAB15_MAX_DIFFERENCE, 2004.0]
 LAB17_DECLARED = [*_MOJU_NO_DEMAND, LAB15_MAX_DIFFERENCE, 2004.0, 2007.0]
@@ -383,6 +408,7 @@ SCENARIOS: dict[str, Scenario] = {
     "lab05": Scenario("lab05", lambda: _spatial_lag({}, saturation=False, years=CSAC_YEARS, max_difference=1643.0,
                                                     demand_layers=["f2011", "d2011", "f2014", "d2014"],
                                                     demand_factory=_csac_three_dates), LAB05_DECLARED),
+    "lab11": Scenario("lab11", lab11, LAB11_DECLARED),
     "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
     "lab15": Scenario("lab15", lab15, LAB15_DECLARED + [LAB15_MAX_DIFFERENCE]),
     "lab16": Scenario("lab16", lab16, LAB16_DECLARED),
