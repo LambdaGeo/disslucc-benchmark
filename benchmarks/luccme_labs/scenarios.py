@@ -31,6 +31,7 @@ from disslucc import (
     LogisticRegressionSpec,
     PotentialDInverseDistanceRule,
     PotentialDLogisticRegression,
+    PotentialDNeighInverseDistanceRule,
     PotentialLinearRegression,
     PotentialSpatialLagRegression,
     RegressionSpec,
@@ -311,7 +312,7 @@ def _moju(max_difference: float, make_demand=None, extra: list[str] | None = Non
     """DLogisticRegression + an allocation over cs_moju; `make_demand(backend)` builds the demand
     (a table for lab15, the layers themselves for lab16 and lab17), `make_potential(backend)` the potential
     (DLogisticRegression by default) and `make_allocation(backend, demand)` the allocation (DClueSLike by
-    default; DSimpleOrdering for lab11 and lab13)."""
+    default; DSimpleOrdering for lab11, lab12 and lab13)."""
     cells = gpd.read_file(ref.layer("cs_moju"))
     backend, rows, cols = _grid(cells, MOJU_LUS + MOJU_DRIVERS + (extra or []))
     env = Environment(end_time=len(MOJU_YEARS) - 1)
@@ -378,6 +379,16 @@ def lab11() -> Run:
                      cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
 
 
+# lab12: lab11's rule plus the share of Moore neighbours in the class (same parameters as lab11).
+def lab12() -> Run:
+    return _moju(LAB13_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDNeighInverseDistanceRule(
+                     backend=b, potential_data=[copy.deepcopy(LAB11_SPECS)], land_use_types=MOJU_LUS),
+                 make_allocation=lambda b, d: AllocationDSimpleOrdering(
+                     backend=b, demand=d, land_use_types=MOJU_LUS, land_use_no_data="o",
+                     cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
+
+
 _MOJU_NO_DEMAND = LAB15_DECLARED[len(MOJU_DEMAND) * 3:]   # betas, elasticities and allocation constants
 LAB16_DECLARED = [*_MOJU_NO_DEMAND, LAB15_MAX_DIFFERENCE, 2004.0]
 LAB17_DECLARED = [*_MOJU_NO_DEMAND, LAB15_MAX_DIFFERENCE, 2004.0, 2007.0]
@@ -409,6 +420,7 @@ SCENARIOS: dict[str, Scenario] = {
                                                     demand_layers=["f2011", "d2011", "f2014", "d2014"],
                                                     demand_factory=_csac_three_dates), LAB05_DECLARED),
     "lab11": Scenario("lab11", lab11, LAB11_DECLARED),
+    "lab12": Scenario("lab12", lab12, LAB11_DECLARED),
     "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
     "lab15": Scenario("lab15", lab15, LAB15_DECLARED + [LAB15_MAX_DIFFERENCE]),
     "lab16": Scenario("lab16", lab16, LAB16_DECLARED),

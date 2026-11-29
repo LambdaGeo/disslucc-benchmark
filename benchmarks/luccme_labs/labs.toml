@@ -63,6 +63,12 @@ max_abs_error = 1e-5
 expect = "match"
 max_abs_error = 1e-4
 
+[lab12]
+# lab11 plus the share of Moore neighbours in the class; same tolerance as lab11 (the rule part
+# reaches -489 and the drivers are read as float32).
+expect = "match"
+max_abs_error = 1e-4
+
 [lab13]
 # lab15's demand and potential with AllocationDSimpleOrdering: no convergence loop (TerraME logs no
 # iterations), so no iterations criterion. A single cell allocated differently is an error of 1.
