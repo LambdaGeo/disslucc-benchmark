@@ -36,9 +36,11 @@ from disslucc import (
     PotentialDLogisticRegressionNeighAttract,
     PotentialDLogisticRegressionNeighAttractRepulsion,
     PotentialDNeighInverseDistanceRule,
+    PotentialDSampleBased,
     PotentialLinearRegression,
     PotentialSpatialLagRegression,
     RegressionSpec,
+    SampleBasedSpec,
     SaturationAllocationSpec,
     SpatialLagRegressionSpec,
 )
@@ -431,6 +433,28 @@ def lab20() -> Run:
                      affinity_matrix=copy.deepcopy(LAB20_AFFINITY)))
 
 
+# lab18: lab15's demand with PotentialDSampleBased (each cell scored against the cells currently in the
+# class, over continuous drivers) and DClueSLike (factorIteration 0.00001, maxDifference 5000; d may go
+# back to f).
+LAB18_SPECS = [
+    SampleBasedSpec(attributes_perc=["media_decl", "dist_area_", "dist_br", "dist_curua", "dist_rios_", "dist_estra"]),
+    SampleBasedSpec(attributes_perc=["media_decl", "dist_area_", "dist_curua"]),
+    SampleBasedSpec(),
+]
+LAB18_MAX_DIFFERENCE = 5000.0
+LAB18_DECLARED = [*[float(v) for row in MOJU_DEMAND for v in row], 100.0, 1000.0, 0.00001, 1.0,
+                  LAB18_MAX_DIFFERENCE]
+
+
+def lab18() -> Run:
+    return _moju(LAB18_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDSampleBased(
+                     backend=b, potential_data=[copy.deepcopy(LAB18_SPECS)], land_use_types=MOJU_LUS),
+                 make_allocation=lambda b, d: AllocationDClueSLike(
+                     backend=b, demand=d, land_use_types=MOJU_LUS, transition_matrix=copy.deepcopy(LAB21_TRANSITIONS),
+                     cell_area=1.0, max_difference=LAB18_MAX_DIFFERENCE, max_iteration=1000, factor_iteration=0.00001))
+
+
 # lab19: lab20 with AllocationDClueSNeighOrdering (lab20's transitions and maxDifference 300). The
 # allocation reads the tau_<lu> lab20's potential writes, in the convergence loop and in the ordering
 # block.
@@ -493,6 +517,7 @@ SCENARIOS: dict[str, Scenario] = {
     "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
     "lab14": Scenario("lab14", lab14, LAB14_DECLARED),
     "lab15": Scenario("lab15", lab15, LAB15_DECLARED + [LAB15_MAX_DIFFERENCE]),
+    "lab18": Scenario("lab18", lab18, LAB18_DECLARED),
     "lab19": Scenario("lab19", lab19, LAB16_DECLARED),   # lab20's values
     "lab20": Scenario("lab20", lab20, LAB16_DECLARED),   # lab16's values; percNeighborsUse is 0.5
     "lab21": Scenario("lab21", lab21, LAB21_DECLARED),

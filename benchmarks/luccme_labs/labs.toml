@@ -118,6 +118,13 @@ max_abs_error = 1e-6
 expect = "differs"
 iterations = "exact"
 
+[lab18]
+# lab15's demand with PotentialDSampleBased and DClueSLike (maxDifference 5000: TerraME accepts the first
+# pass every year). The potential is the test here.
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
 [lab19]
 # lab20 with AllocationDClueSNeighOrdering: tau_<lu> from the potential enters both the convergence loop
 # and the ordering block that moves <lu>_out. TerraME accepts the first pass every year.

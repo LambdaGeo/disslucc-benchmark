@@ -128,8 +128,8 @@ missing = ""
 id = "lab18"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDSampleBased + AllocationDClueSLike"
-implemented = "partial"
-missing = "PotentialDSampleBased"
+implemented = "all"
+missing = ""
 update_years = "2009"
 
 [[lab]]
