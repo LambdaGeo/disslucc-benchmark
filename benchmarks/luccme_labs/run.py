@@ -64,9 +64,16 @@ def compare(name: str, spec: dict, scenario, result) -> dict:
     years = sorted(golden.index.get_level_values("year").unique())
     joined = result.table.join(golden[result.table.columns], how="outer", rsuffix="_ref")
     out = {"cells": int(golden.groupby(level="year").size().iloc[0]), "years": f"{years[0]}–{years[-1]}", "columns": {}}
-    out["aligned"] = bool(joined.notna().all().all())
+    # Same cells and years on both sides. A value can still be NaN: LuccME itself divides by zero in
+    # some components (e.g. lab20's NeighAttractRepulsion on two cells); NaN on both sides counts as
+    # agreement (and is reported), NaN on one side only as an infinite error.
+    out["aligned"] = bool(result.table.index.sort_values().equals(golden.index))
+    out["nan_both"] = 0
     for col in result.table.columns:
-        err = (joined[col] - joined[f"{col}_ref"]).abs()
+        ours, theirs = joined[col], joined[f"{col}_ref"]
+        both, one = ours.isna() & theirs.isna(), ours.isna() ^ theirs.isna()
+        err = (ours - theirs).abs().mask(both, 0.0).mask(one, np.inf)
+        out["nan_both"] += int(both.sum())
         by_year = err.groupby(level="year")
         out["columns"][col] = {
             "mae": float(err.mean()), "max": float(err.max()),
@@ -123,6 +130,8 @@ def render(results: list[dict]) -> str:
         if "max_error_rel" in spec:
             crit.append("log max error")
         status = r["status"]
+        if res.get("nan_both"):
+            status += f" ({res['nan_both']} values NaN in both)"
         lines.append(
             f"| `{r['name']}` | {r['lab']} | {res['cells']:,} | {res['years']} | "
             f"{_iterations_cell(res['iterations'])} | {res['worst_mae']:.2e} | {res['worst_max']:.2e} | "

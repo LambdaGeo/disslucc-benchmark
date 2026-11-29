@@ -118,6 +118,14 @@ max_abs_error = 1e-6
 expect = "differs"
 iterations = "exact"
 
+[lab20]
+# lab15 with PotentialDLogisticRegressionNeighAttractRepulsion (percNeighborsUse 0.5, affinity matrix);
+# the potential writes tau_<lu>, which DClueSLike adds as (1 + tau) * pot. TerraME accepts the first
+# pass every year.
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
 [lab21]
 # lab15's potential with AllocationDClueSNeighOrdering (maxDifference 500; d may go back to f). The
 # ordering block moves <lu>_out values between cells in cs.cells order (by column, then row), so

@@ -34,6 +34,7 @@ from disslucc import (
     PotentialDInverseDistanceRule,
     PotentialDLogisticRegression,
     PotentialDLogisticRegressionNeighAttract,
+    PotentialDLogisticRegressionNeighAttractRepulsion,
     PotentialDNeighInverseDistanceRule,
     PotentialLinearRegression,
     PotentialSpatialLagRegression,
@@ -342,10 +343,15 @@ def lab15(max_difference: float = 300.0) -> Run:
 
 
 # lab16 / lab17: lab15 with the demand computed from the layers (f04/d04 in 2004, f07/d07 in 2007)
+def _moju_two_dates(backend):
+    """lab16's (and lab19's, lab20's) demand: interpolated from the 1999 classes to the 2004 layers."""
+    return DemandComputeTwoDates(
+        backend=backend, land_use_types=MOJU_LUS, final_land_use_types=["f04", "d04", "o"],
+        start_year=1999, end_year=2004, final_year=2004, cell_area=1.0)
+
+
 def lab16() -> Run:
-    return _moju(LAB15_MAX_DIFFERENCE, extra=["f04", "d04"], make_demand=lambda b: DemandComputeTwoDates(
-        backend=b, land_use_types=MOJU_LUS, final_land_use_types=["f04", "d04", "o"],
-        start_year=1999, end_year=2004, final_year=2004, cell_area=1.0))
+    return _moju(LAB15_MAX_DIFFERENCE, extra=["f04", "d04"], make_demand=_moju_two_dates)
 
 
 def lab17() -> Run:
@@ -410,6 +416,21 @@ def lab14() -> Run:
                      backend=b, potential_data=[copy.deepcopy(LAB14_SPECS)], land_use_types=MOJU_LUS))
 
 
+# lab20: lab16 (demand from the 2004 layers) with neighbour attraction/repulsion (percNeighborsUse 0.5,
+# affinity matrix: same class attracts, f and d repel) -- PotentialDLogisticRegressionNeighAttractRepulsion,
+# which writes tau_<lu> for DClueSLike.
+LAB20_SPECS = [NeighAttractSpec(const=spec.const, elasticity=spec.elasticity, perc_neighbors_use=0.5,
+                                betas=dict(spec.betas)) for spec in MOJU_SPECS]
+LAB20_AFFINITY = [[[1, -1, 0], [-1, 1, 0], [0, 0, 0]]]
+
+
+def lab20() -> Run:
+    return _moju(LAB15_MAX_DIFFERENCE, extra=["f04", "d04"], make_demand=_moju_two_dates,
+                 make_potential=lambda b: PotentialDLogisticRegressionNeighAttractRepulsion(
+                     backend=b, potential_data=[copy.deepcopy(LAB20_SPECS)], land_use_types=MOJU_LUS,
+                     affinity_matrix=copy.deepcopy(LAB20_AFFINITY)))
+
+
 # lab21: lab15's potential with AllocationDClueSNeighOrdering, maxDifference 500, and transitions
 # that let d go back to f. The allocation equals DClueSLike's; <lu>_out carries the ordering block.
 LAB21_MAX_DIFFERENCE = 500.0
@@ -458,6 +479,7 @@ SCENARIOS: dict[str, Scenario] = {
     "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
     "lab14": Scenario("lab14", lab14, LAB14_DECLARED),
     "lab15": Scenario("lab15", lab15, LAB15_DECLARED + [LAB15_MAX_DIFFERENCE]),
+    "lab20": Scenario("lab20", lab20, LAB16_DECLARED),   # lab16's values; percNeighborsUse is 0.5
     "lab21": Scenario("lab21", lab21, LAB21_DECLARED),
     "lab16": Scenario("lab16", lab16, LAB16_DECLARED),
     "lab17": Scenario("lab17", lab17, LAB17_DECLARED),
