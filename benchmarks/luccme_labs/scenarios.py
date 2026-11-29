@@ -22,6 +22,7 @@ from disslucc import (
     AllocationClueLike,
     AllocationClueLikeSaturation,
     AllocationDClueSLike,
+    AllocationDClueSNeighOrdering,
     AllocationDSimpleOrdering,
     AllocationSpec,
     DemandComputeThreeDates,
@@ -74,7 +75,9 @@ class _Recorder(Model):
     def execute(self):
         snap = {}
         for lu in self.lus:
-            snap[f"{lu}_out"] = np.asarray(self.backend.get(lu), dtype=np.float64)[self.rows, self.cols].copy()
+            # LuccME's <lu>_out where the allocation keeps it apart from the class (DClueSNeighOrdering).
+            out = self.backend.arrays.get(f"{lu}_out", self.backend.get(lu))
+            snap[f"{lu}_out"] = np.asarray(out, dtype=np.float64)[self.rows, self.cols].copy()
             snap[f"{lu}_pot"] = np.asarray(self.backend.get(f"{lu}_pot"), dtype=np.float64)[self.rows, self.cols].copy()
         self.snaps.append(snap)
 
@@ -407,6 +410,19 @@ def lab14() -> Run:
                      backend=b, potential_data=[copy.deepcopy(LAB14_SPECS)], land_use_types=MOJU_LUS))
 
 
+# lab21: lab15's potential with AllocationDClueSNeighOrdering, maxDifference 500, and transitions
+# that let d go back to f. The allocation equals DClueSLike's; <lu>_out carries the ordering block.
+LAB21_MAX_DIFFERENCE = 500.0
+LAB21_TRANSITIONS = [[[1, 1, 0], [1, 1, 0], [0, 0, 1]]]
+LAB21_DECLARED = [*LAB15_DECLARED, LAB21_MAX_DIFFERENCE]
+
+
+def lab21() -> Run:
+    return _moju(LAB21_MAX_DIFFERENCE, make_allocation=lambda b, d: AllocationDClueSNeighOrdering(
+        backend=b, demand=d, land_use_types=MOJU_LUS, transition_matrix=copy.deepcopy(LAB21_TRANSITIONS),
+        cell_area=1.0, max_difference=LAB21_MAX_DIFFERENCE, max_iteration=1000, factor_iteration=0.0001))
+
+
 _MOJU_NO_DEMAND = LAB15_DECLARED[len(MOJU_DEMAND) * 3:]   # betas, elasticities and allocation constants
 LAB16_DECLARED = [*_MOJU_NO_DEMAND, LAB15_MAX_DIFFERENCE, 2004.0]
 LAB17_DECLARED = [*_MOJU_NO_DEMAND, LAB15_MAX_DIFFERENCE, 2004.0, 2007.0]
@@ -442,6 +458,7 @@ SCENARIOS: dict[str, Scenario] = {
     "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
     "lab14": Scenario("lab14", lab14, LAB14_DECLARED),
     "lab15": Scenario("lab15", lab15, LAB15_DECLARED + [LAB15_MAX_DIFFERENCE]),
+    "lab21": Scenario("lab21", lab21, LAB21_DECLARED),
     "lab16": Scenario("lab16", lab16, LAB16_DECLARED),
     "lab17": Scenario("lab17", lab17, LAB17_DECLARED),
     "lab15_md10": Scenario("lab15", lambda: lab15(max_difference=10.0), LAB15_DECLARED,

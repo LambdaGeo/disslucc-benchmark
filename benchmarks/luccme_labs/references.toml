@@ -89,6 +89,10 @@ url = "https://raw.githubusercontent.com/LambdaGeo/luccme-goldens/{ref}/{path}"
 "goldens/labs_per_year/lab17/manifest.json" = "06cb81ed35445ee6bf114d35455907db48fa1561664e5558fc7b47693ae38913"
 "goldens/labs_per_year/lab17/terrame.log" = "0579bb72144cddb6850605c848181a51d27f396aaa1de818a59d122f4e811465"
 "sources/labs/lab17.lua" = "2a092ac91d885fe6e4ce9a9ca0a137c36284e223f2a7f3b1f3983cc9a1fb9f26"
+"goldens/labs_per_year/lab21/lab21.csv.gz" = "5436043dd24706ffdb0a2618efeac4de0e85f9d8d231d23149302e0182b644c7"
+"goldens/labs_per_year/lab21/manifest.json" = "361a2e8047548a9b1ab777e1dbc914e11c94d65268640fbcc5a6f793ce847eb2"
+"goldens/labs_per_year/lab21/terrame.log" = "1536880c59357fd81e112e1c5077e53ad1e007325f55b1a9f2d073351f044c16"
+"sources/labs/lab21.lua" = "6a45424422235d108197e83c066900f34b72f9d174c489adeb49ef017d883cb4"
 
 # The two LuccME Lua components that tests/test_lua_differential.py runs (through lupa) next to their
 # Python ports. They come from the reference image's own source tree, at the exact tag of the image the
