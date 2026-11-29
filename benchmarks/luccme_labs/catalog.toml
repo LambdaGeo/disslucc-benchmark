@@ -100,8 +100,8 @@ missing = ""
 id = "lab14"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDLogisticRegressionNeighAttract + AllocationDClueSLike"
-implemented = "partial"
-missing = "PotentialDLogisticRegressionNeighAttract"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab15"

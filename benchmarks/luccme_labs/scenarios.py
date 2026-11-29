@@ -29,8 +29,10 @@ from disslucc import (
     DemandPreComputedValues,
     InverseDistanceRuleSpec,
     LogisticRegressionSpec,
+    NeighAttractSpec,
     PotentialDInverseDistanceRule,
     PotentialDLogisticRegression,
+    PotentialDLogisticRegressionNeighAttract,
     PotentialDNeighInverseDistanceRule,
     PotentialLinearRegression,
     PotentialSpatialLagRegression,
@@ -389,6 +391,22 @@ def lab12() -> Run:
                      cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
 
 
+# lab14: lab15's betas with const 0.01 and elasticity 0.5 for every class, and neighbour attraction
+# (percNeighborsUse 0.5) -- PotentialDLogisticRegressionNeighAttract; DClueSLike with maxDifference 500.
+LAB14_SPECS = [NeighAttractSpec(const=0.01, elasticity=0.5, perc_neighbors_use=0.5, betas=dict(spec.betas))
+               for spec in MOJU_SPECS]
+LAB14_MAX_DIFFERENCE = 500.0
+LAB14_DECLARED = [*[float(v) for row in MOJU_DEMAND for v in row],
+                  *[b for spec in MOJU_SPECS for b in spec.betas.values()],
+                  0.01, 0.5, 1000.0, 0.0001, 1.0, LAB14_MAX_DIFFERENCE]
+
+
+def lab14() -> Run:
+    return _moju(LAB14_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDLogisticRegressionNeighAttract(
+                     backend=b, potential_data=[copy.deepcopy(LAB14_SPECS)], land_use_types=MOJU_LUS))
+
+
 _MOJU_NO_DEMAND = LAB15_DECLARED[len(MOJU_DEMAND) * 3:]   # betas, elasticities and allocation constants
 LAB16_DECLARED = [*_MOJU_NO_DEMAND, LAB15_MAX_DIFFERENCE, 2004.0]
 LAB17_DECLARED = [*_MOJU_NO_DEMAND, LAB15_MAX_DIFFERENCE, 2004.0, 2007.0]
@@ -422,6 +440,7 @@ SCENARIOS: dict[str, Scenario] = {
     "lab11": Scenario("lab11", lab11, LAB11_DECLARED),
     "lab12": Scenario("lab12", lab12, LAB11_DECLARED),
     "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
+    "lab14": Scenario("lab14", lab14, LAB14_DECLARED),
     "lab15": Scenario("lab15", lab15, LAB15_DECLARED + [LAB15_MAX_DIFFERENCE]),
     "lab16": Scenario("lab16", lab16, LAB16_DECLARED),
     "lab17": Scenario("lab17", lab17, LAB17_DECLARED),

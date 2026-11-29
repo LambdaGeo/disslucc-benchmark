@@ -75,6 +75,14 @@ max_abs_error = 1e-4
 expect = "match"
 max_abs_error = 1e-6
 
+[lab14]
+# lab15's betas, const 0.01 / elasticity 0.5 for every class, with neighbour attraction
+# (PotentialDLogisticRegressionNeighAttract) and DClueSLike (maxDifference 500: TerraME accepts the
+# first pass every year, 0 iterations).
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
 [lab15]
 expect = "match"
 iterations = "exact"
