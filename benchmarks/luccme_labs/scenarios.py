@@ -431,6 +431,20 @@ def lab20() -> Run:
                      affinity_matrix=copy.deepcopy(LAB20_AFFINITY)))
 
 
+# lab19: lab20 with AllocationDClueSNeighOrdering (lab20's transitions and maxDifference 300). The
+# allocation reads the tau_<lu> lab20's potential writes, in the convergence loop and in the ordering
+# block.
+def lab19() -> Run:
+    return _moju(LAB15_MAX_DIFFERENCE, extra=["f04", "d04"], make_demand=_moju_two_dates,
+                 make_potential=lambda b: PotentialDLogisticRegressionNeighAttractRepulsion(
+                     backend=b, potential_data=[copy.deepcopy(LAB20_SPECS)], land_use_types=MOJU_LUS,
+                     affinity_matrix=copy.deepcopy(LAB20_AFFINITY)),
+                 make_allocation=lambda b, d: AllocationDClueSNeighOrdering(
+                     backend=b, demand=d, land_use_types=MOJU_LUS,
+                     transition_matrix=[[[1, 1, 0], [0, 1, 0], [0, 0, 1]]],  # irreversible deforestation
+                     cell_area=1.0, max_difference=LAB15_MAX_DIFFERENCE, max_iteration=1000, factor_iteration=0.0001))
+
+
 # lab21: lab15's potential with AllocationDClueSNeighOrdering, maxDifference 500, and transitions
 # that let d go back to f. The allocation equals DClueSLike's; <lu>_out carries the ordering block.
 LAB21_MAX_DIFFERENCE = 500.0
@@ -479,6 +493,7 @@ SCENARIOS: dict[str, Scenario] = {
     "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
     "lab14": Scenario("lab14", lab14, LAB14_DECLARED),
     "lab15": Scenario("lab15", lab15, LAB15_DECLARED + [LAB15_MAX_DIFFERENCE]),
+    "lab19": Scenario("lab19", lab19, LAB16_DECLARED),   # lab20's values
     "lab20": Scenario("lab20", lab20, LAB16_DECLARED),   # lab16's values; percNeighborsUse is 0.5
     "lab21": Scenario("lab21", lab21, LAB21_DECLARED),
     "lab16": Scenario("lab16", lab16, LAB16_DECLARED),

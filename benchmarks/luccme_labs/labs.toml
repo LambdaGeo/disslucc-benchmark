@@ -118,6 +118,13 @@ max_abs_error = 1e-6
 expect = "differs"
 iterations = "exact"
 
+[lab19]
+# lab20 with AllocationDClueSNeighOrdering: tau_<lu> from the potential enters both the convergence loop
+# and the ordering block that moves <lu>_out. TerraME accepts the first pass every year.
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
 [lab20]
 # lab15 with PotentialDLogisticRegressionNeighAttractRepulsion (percNeighborsUse 0.5, affinity matrix);
 # the potential writes tau_<lu>, which DClueSLike adds as (1 + tau) * pot. TerraME accepts the first

@@ -136,8 +136,8 @@ update_years = "2009"
 id = "lab19"
 paradigm = "Discrete"
 components = "DemandComputeTwoDates + PotentialDLogisticRegressionNeighAttractRepulsion + AllocationDClueSNeighOrdering"
-implemented = "partial"
-missing = "PotentialDLogisticRegressionNeighAttractRepulsion"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab20"
