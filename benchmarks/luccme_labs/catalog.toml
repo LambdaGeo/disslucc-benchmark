@@ -93,8 +93,8 @@ missing = "PotentialDNeighInverseDistanceRule, AllocationDSimpleOrdering"
 id = "lab13"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDLogisticRegression + AllocationDSimpleOrdering"
-implemented = "partial"
-missing = "AllocationDSimpleOrdering"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab14"

@@ -56,6 +56,12 @@ expect = "match"
 iterations = "exact"
 max_abs_error = 1e-5
 
+[lab13]
+# lab15's demand and potential with AllocationDSimpleOrdering: no convergence loop (TerraME logs no
+# iterations), so no iterations criterion. A single cell allocated differently is an error of 1.
+expect = "match"
+max_abs_error = 1e-6
+
 [lab15]
 expect = "match"
 iterations = "exact"

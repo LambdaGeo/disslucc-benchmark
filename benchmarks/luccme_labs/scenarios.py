@@ -22,6 +22,7 @@ from disslucc import (
     AllocationClueLike,
     AllocationClueLikeSaturation,
     AllocationDClueSLike,
+    AllocationDSimpleOrdering,
     AllocationSpec,
     DemandComputeThreeDates,
     DemandComputeTwoDates,
@@ -303,15 +304,16 @@ LAB15_DECLARED = [
 LAB15_MAX_DIFFERENCE = 300.0
 
 
-def _moju(max_difference: float, make_demand=None, extra: list[str] | None = None) -> Run:
-    """DLogisticRegression + DClueSLike over cs_moju; `make_demand(backend)` builds the demand
-    (a table for lab15, the layers themselves for lab16 and lab17)."""
+def _moju(max_difference: float, make_demand=None, extra: list[str] | None = None, make_allocation=None) -> Run:
+    """DLogisticRegression + an allocation over cs_moju; `make_demand(backend)` builds the demand
+    (a table for lab15, the layers themselves for lab16 and lab17) and `make_allocation(backend, demand)`
+    the allocation (DClueSLike by default; DSimpleOrdering for lab13)."""
     cells = gpd.read_file(ref.layer("cs_moju"))
     backend, rows, cols = _grid(cells, MOJU_LUS + MOJU_DRIVERS + (extra or []))
     env = Environment(end_time=len(MOJU_YEARS) - 1)
     demand = make_demand(backend) if make_demand else DemandPreComputedValues(annual_demand=MOJU_DEMAND, land_use_types=MOJU_LUS)
     PotentialDLogisticRegression(backend=backend, potential_data=[copy.deepcopy(MOJU_SPECS)], land_use_types=MOJU_LUS)
-    allocation = AllocationDClueSLike(
+    allocation = make_allocation(backend, demand) if make_allocation else AllocationDClueSLike(
         backend=backend, demand=demand, land_use_types=MOJU_LUS,
         transition_matrix=[[[1, 1, 0], [0, 1, 0], [0, 0, 1]]],  # irreversible deforestation
         cell_area=1.0, max_difference=max_difference, max_iteration=1000, factor_iteration=0.0001,
@@ -338,6 +340,17 @@ def lab17() -> Run:
         backend=b, land_use_types=MOJU_LUS,
         middle_land_use_types=["f04", "d04", "o"], final_land_use_types=["f07", "d07", "o"],
         start_year=1999, end_year=2004, middle_year=2004, final_year=2007, cell_area=1.0))
+
+
+# lab13: lab15's demand and potential with AllocationDSimpleOrdering (no convergence loop;
+# maxDifference only checks the result) and landUseNoData = "o".
+LAB13_MAX_DIFFERENCE = 106.0
+
+
+def lab13() -> Run:
+    return _moju(LAB13_MAX_DIFFERENCE, make_allocation=lambda b, d: AllocationDSimpleOrdering(
+        backend=b, demand=d, land_use_types=MOJU_LUS, land_use_no_data="o",
+        cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
 
 
 _MOJU_NO_DEMAND = LAB15_DECLARED[len(MOJU_DEMAND) * 3:]   # betas, elasticities and allocation constants
@@ -370,6 +383,7 @@ SCENARIOS: dict[str, Scenario] = {
     "lab05": Scenario("lab05", lambda: _spatial_lag({}, saturation=False, years=CSAC_YEARS, max_difference=1643.0,
                                                     demand_layers=["f2011", "d2011", "f2014", "d2014"],
                                                     demand_factory=_csac_three_dates), LAB05_DECLARED),
+    "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
     "lab15": Scenario("lab15", lab15, LAB15_DECLARED + [LAB15_MAX_DIFFERENCE]),
     "lab16": Scenario("lab16", lab16, LAB16_DECLARED),
     "lab17": Scenario("lab17", lab17, LAB17_DECLARED),

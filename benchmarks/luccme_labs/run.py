@@ -99,6 +99,13 @@ def verdict(spec: dict, res: dict) -> tuple[bool, list[str]]:
     return not failed, failed
 
 
+def _iterations_cell(it: dict) -> str:
+    # An allocation without a convergence loop (DSimpleOrdering) has no iterations, and TerraME logs none.
+    if not it["disslucc"] and all(v is None for v in it["terrame"]):
+        return "n/a (no loop)"
+    return "identical" if it["match"] else "differ"
+
+
 def render(results: list[dict]) -> str:
     lines = [
         "| Scenario | Lab | Cells | Years | Iterations vs TerraME | MAE (worst col.) | Max abs err | Criterion | Status |",
@@ -118,7 +125,7 @@ def render(results: list[dict]) -> str:
         status = r["status"]
         lines.append(
             f"| `{r['name']}` | {r['lab']} | {res['cells']:,} | {res['years']} | "
-            f"{'identical' if res['iterations']['match'] else 'differ'} | {res['worst_mae']:.2e} | {res['worst_max']:.2e} | "
+            f"{_iterations_cell(res['iterations'])} | {res['worst_mae']:.2e} | {res['worst_max']:.2e} | "
             f"{', '.join(crit) or 'reported only'} | {status} |"
         )
     return "\n".join(lines)
