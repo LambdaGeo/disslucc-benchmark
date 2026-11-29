@@ -19,6 +19,7 @@ from dissmodel.core import Environment, Model
 from dissmodel.geo.raster.backend import RasterBackend
 
 from disslucc import (
+    PotentialCSampleBased,
     AllocationClueLike,
     AllocationClueLikeSaturation,
     AllocationDClueSLike,
@@ -167,6 +168,37 @@ LAB01_DECLARED = [
     0.267, -0.0000009922, 0.2294, -0.09867, -0.0000003216, 0.1281, 25.0,
 ]
 LAB01_MAX_DIFFERENCE = 5000.0   # in lab01.lua; a variant overrides it (MD=) and says so in its manifest
+
+# lab09: csAC with PotentialCSampleBased (a cell is in a class's sample when its share is >= 75%) and
+# CClueLike (maxDifference 5000, maxIteration 10000, initialElasticity 0.01; f and d static 0, i.e. free,
+# not -1 as in lab01 -- the two differ only when an elasticity falls below its minimum).
+LAB09_DRIVERS = ["assentamen", "rodovias", "dist_riobr", "rios_todos", "uc_us", "ti", "ap", "uc_pi", "fertilidad"]
+LAB09_SPECS = [SampleBasedSpec(cell_use_percentage=75, attributes_perc=list(LAB09_DRIVERS)),
+               SampleBasedSpec(cell_use_percentage=75, attributes_perc=list(LAB09_DRIVERS)),
+               SampleBasedSpec(cell_use_percentage=75)]
+LAB09_DECLARED = [*[v for row in CSAC_DEMAND for v in row], 25.0, 75.0, 5000.0, 10000.0, 0.01, 0.001, 1.5]
+
+
+def lab09() -> Run:
+    cells = gpd.read_file(ref.layer("csAC"))
+    backend, rows, cols = _grid(cells, CSAC_LUS + LAB09_DRIVERS)
+    env = Environment(end_time=len(CSAC_YEARS) - 1)
+    demand = DemandPreComputedValues(annual_demand=CSAC_DEMAND, land_use_types=CSAC_LUS)
+    potential = PotentialCSampleBased(backend=backend, potential_data=[copy.deepcopy(LAB09_SPECS)],
+                                      land_use_types=CSAC_LUS)
+    allocation = AllocationClueLike(
+        backend=backend, demand=demand, potential=potential, land_use_types=CSAC_LUS,
+        static={"f": 0, "d": 0, "outros": 1}, complementar_lu="f", cell_area=25.0,
+        allocation_data=[AllocationSpec(static=st, min_value=0, max_value=1, min_change=0, max_change=1)
+                         for st in (0, 0, 1)],
+        max_difference=5000.0, max_iteration=10000, initial_elasticity=0.01, min_elasticity=0.001,
+        max_elasticity=1.5, cell_correction=False,
+        land_use_no_data="outros",   # never absorbs a cell's excess (lab09 is the first lab that reaches it)
+    )
+    rec = _Recorder(backend=backend, rows=rows, cols=cols, land_use_types=CSAC_LUS)
+    env.run()
+    return _finish(allocation, rec, CSAC_YEARS)
+
 
 LAB03_SPECS = [
     SpatialLagRegressionSpec(const=0.05266679, ro=0.9124615,
@@ -512,6 +544,7 @@ SCENARIOS: dict[str, Scenario] = {
     "lab05": Scenario("lab05", lambda: _spatial_lag({}, saturation=False, years=CSAC_YEARS, max_difference=1643.0,
                                                     demand_layers=["f2011", "d2011", "f2014", "d2014"],
                                                     demand_factory=_csac_three_dates), LAB05_DECLARED),
+    "lab09": Scenario("lab09", lab09, LAB09_DECLARED),
     "lab11": Scenario("lab11", lab11, LAB11_DECLARED),
     "lab12": Scenario("lab12", lab12, LAB11_DECLARED),
     "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),

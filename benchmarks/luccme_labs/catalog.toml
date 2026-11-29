@@ -65,8 +65,8 @@ missing = "PotentialCSpatialLagLinearRegressionMix"
 id = "lab09"
 paradigm = "Continuous"
 components = "DemandPreComputed + PotentialCSampleBased + AllocationCClueLike"
-implemented = "partial"
-missing = "PotentialCSampleBased"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab10"

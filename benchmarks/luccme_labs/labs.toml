@@ -103,6 +103,13 @@ max_abs_error = 1e-6
 # Variants: the same lab with a smaller `maxDifference`, so the allocation's convergence loop
 # actually runs (the lab scripts accept every year at the first pass).
 
+[lab09]
+# csAC with PotentialCSampleBased and CClueLike (maxDifference 5000: TerraME accepts the first pass every
+# year, so the potential's modify() is never called here).
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
 [lab01_md1643]
 expect = "match"
 iterations = "exact"
