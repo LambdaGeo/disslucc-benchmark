@@ -1,5 +1,7 @@
 # Engine under test: disslucc, the released version the results were produced with.
-disslucc==0.5.0
+# BRANCH feat/luccme-parity ONLY: the new LuccME components live on disslucc's branch of the same
+# name until it is released. Before merging this branch, pin back to that release (disslucc==X.Y.Z).
+disslucc @ git+https://github.com/DisSModel/disslucc@feat/luccme-parity
 
 # Reference download (SHA-256 verified) and analysis
 pooch>=1.8.0
