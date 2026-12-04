@@ -38,6 +38,7 @@ from disslucc import (
     PotentialDLogisticRegressionNeighAttract,
     PotentialDLogisticRegressionNeighAttractRepulsion,
     PotentialDNeighInverseDistanceRule,
+    PotentialDNeighSimpleRule,
     PotentialDSampleBased,
     PotentialLinearRegression,
     PotentialSpatialLagRegression,
@@ -444,6 +445,17 @@ def lab13() -> Run:
         cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
 
 
+# lab10: lab13 with PotentialDNeighSimpleRule (the share of Moore neighbours in the class). The shares
+# tie a lot; AllocationDSimpleOrdering breaks ties as TerraME does (Lua 5.3's table.sort on the cells in
+# cs.cells order), so the allocation is compared cell by cell like the other labs.
+def lab10() -> Run:
+    return _moju(LAB13_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDNeighSimpleRule(backend=b, land_use_types=MOJU_LUS),
+                 make_allocation=lambda b, d: AllocationDSimpleOrdering(
+                     backend=b, demand=d, land_use_types=MOJU_LUS, land_use_no_data="o",
+                     cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
+
+
 # lab11: lab13 with PotentialDInverseDistanceRule (const * beta / distance, capped at 1).
 LAB11_SPECS = [
     InverseDistanceRuleSpec(const=0.01, betas={"dist_estra": -0.3, "dist_br": -0.3}),
@@ -584,6 +596,7 @@ SCENARIOS: dict[str, Scenario] = {
                                                     demand_factory=_csac_three_dates), LAB05_DECLARED),
     "lab08": Scenario("lab08", lab08, LAB08_DECLARED),
     "lab09": Scenario("lab09", lab09, LAB09_DECLARED),
+    "lab10": Scenario("lab10", lab10, [*[float(v) for row in MOJU_DEMAND for v in row], 1.0, LAB13_MAX_DIFFERENCE]),
     "lab11": Scenario("lab11", lab11, LAB11_DECLARED),
     "lab12": Scenario("lab12", lab12, LAB11_DECLARED),
     "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
