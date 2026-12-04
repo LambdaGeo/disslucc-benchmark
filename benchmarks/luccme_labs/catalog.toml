@@ -58,8 +58,8 @@ update_years = "2009, 2020"
 id = "lab08"
 paradigm = "Continuous"
 components = "DemandPreComputed + PotentialCSpatialLagLinearRegressionMix + AllocationCClueLike"
-implemented = "partial"
-missing = "PotentialCSpatialLagLinearRegressionMix"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab09"

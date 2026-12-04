@@ -103,6 +103,13 @@ max_abs_error = 1e-6
 # Variants: the same lab with a smaller `maxDifference`, so the allocation's convergence loop
 # actually runs (the lab scripts accept every year at the first pass).
 
+[lab08]
+# lab02 with PotentialCSpatialLagLinearRegressionMix: a rodovias term in d's regression, and a roads
+# model that never switches here (no updateYears: rodovias never changes). Same tolerance as lab02.
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-5
+
 [lab09]
 # csAC with PotentialCSampleBased and CClueLike (maxDifference 5000: TerraME accepts the first pass every
 # year, so the potential's modify() is never called here).

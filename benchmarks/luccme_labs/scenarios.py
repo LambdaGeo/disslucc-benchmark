@@ -20,6 +20,7 @@ from dissmodel.geo.raster.backend import RasterBackend
 
 from disslucc import (
     PotentialCSampleBased,
+    PotentialCSpatialLagLinearRegressionMix,
     AllocationClueLike,
     AllocationClueLikeSaturation,
     AllocationDClueSLike,
@@ -41,8 +42,10 @@ from disslucc import (
     PotentialLinearRegression,
     PotentialSpatialLagRegression,
     RegressionSpec,
+    RoadsModelSpec,
     SampleBasedSpec,
     SaturationAllocationSpec,
+    SpatialLagMixSpec,
     SpatialLagRegressionSpec,
 )
 
@@ -217,13 +220,17 @@ LAB03_DECLARED = [
 
 
 def _spatial_lag(updates: dict[int, str], *, saturation: bool, years: list[int], demand_rows: list[list[float]] | None = None,
-                 max_difference: float, demand_layers: list[str] | None = None, demand_factory=None) -> Run:
+                 max_difference: float, demand_layers: list[str] | None = None, demand_factory=None,
+                 specs=None, make_potential=None) -> Run:
     """PreComputedValues + CSpatialLagRegression + CClueLikeSaturation (saturation=True: lab03, lab06)
     or CClueLike (lab02, lab07). `updates` maps a year to the layer whose columns replace the
     drivers from that year (LuccME's updateYears)."""
     cells = gpd.read_file(ref.layer("csAC"))
     rows, cols = cells["row"].astype(int).values, cells["col"].astype(int).values
-    drivers_used = sorted({d for s in LAB03_SPECS for d in s.betas})
+    specs = LAB03_SPECS if specs is None else specs
+    drivers_used = sorted({d for s in specs for d in s.betas}
+                          | {d for s in specs if getattr(s, "roads_model", None)
+                             for d in [*s.roads_model.betas, *s.roads_model.attrs]})
     # float64: the saturation/spatial-lag labs are compared at 1e-9 (the goldens keep 12 decimals)
     backend, rows, cols = _grid(cells, CSAC_LUS + drivers_used + (demand_layers or []), dtype=np.float64)
     new_layers = {y: gpd.read_file(ref.layer(name)) for y, name in updates.items()}
@@ -256,8 +263,8 @@ def _spatial_lag(updates: dict[int, str], *, saturation: bool, years: list[int],
         demand = demand_factory(backend)   # lab04/lab05: the demand is read from the layers themselves
     else:
         demand = DemandPreComputedValues(annual_demand=demand_rows, land_use_types=CSAC_LUS)
-    potential = PotentialSpatialLagRegression(
-        backend=backend, potential_data=[copy.deepcopy(LAB03_SPECS)], demand=demand,  # deepcopy: the component writes the adapted const back
+    potential = make_potential(backend, demand) if make_potential else PotentialSpatialLagRegression(
+        backend=backend, potential_data=[copy.deepcopy(specs)], demand=demand,  # deepcopy: the component writes the adapted const back
         land_use_types=CSAC_LUS, land_use_no_data="outros",
     )
     if saturation:
@@ -300,6 +307,37 @@ _SPEC_NUMBERS = [
 ]
 _ALLOC_COMMON = [1000.0, 0.1, 0.001, 1.5, 25.0]   # maxIteration, elasticities, cell area
 LAB02_DECLARED = [*[v for row in CSAC_DEMAND for v in row], *_SPEC_NUMBERS, 1643.0, *_ALLOC_COMMON]
+
+# lab08: lab02 with PotentialCSpatialLagLinearRegressionMix -- a rodovias term in d's regression and, for
+# f and d, a roadsModel that switches a cell to another regression for 3 years when rodovias drops by
+# more than 1.5. lab08 has no updateYears, so rodovias never changes and the roads model never switches
+# (the disslucc tests exercise it); the golden checks the rest, rodovias term included.
+LAB08_SPECS = [
+    SpatialLagMixSpec(const=0.05266679, ro=0.9124615,
+                      betas={"uc_us": 0.03789872, "uc_pi": 0.04141921, "ti": 0.04455667},
+                      roads_model=RoadsModelSpec(attrs=["rodovias"], const=0.7392, change=-1.5,
+                                                 betas={"assentamen": -0.2193, "uc_us": 0.1754, "uc_pi": 0.09708,
+                                                        "ti": 0.1207, "dist_riobr": 0.0000002388,
+                                                        "fertilidad": -0.1313})),
+    SpatialLagMixSpec(const=0.01431553, ro=0.9019253,
+                      betas={"rodovias": -0.00000004454423, "assentamen": 0.0443537, "uc_us": -0.01454847,
+                             "dist_riobr": -0.00000002262071, "fertilidad": 0.01701601},
+                      roads_model=RoadsModelSpec(attrs=["rodovias"], const=0.267, change=-1.5,
+                                                 betas={"rodovias": -0.0000009922, "assentamen": 0.2294,
+                                                        "uc_us": -0.09867, "dist_riobr": -0.0000003216,
+                                                        "fertilidad": 0.1281})),
+    SpatialLagMixSpec(const=0, ro=0, betas={}, roads_model=RoadsModelSpec(attrs=["rodovias"], const=0, change=0)),
+]
+LAB08_DECLARED = [*LAB02_DECLARED, -0.00000004454423, 0.7392, -1.5, -0.2193, 0.1754, 0.09708, 0.1207,
+                  0.0000002388, -0.1313, 0.267, -0.0000009922, 0.2294, -0.09867, -0.0000003216, 0.1281]
+
+
+def lab08() -> Run:
+    return _spatial_lag({}, saturation=False, years=CSAC_YEARS, demand_rows=CSAC_DEMAND, max_difference=1643.0,
+                        specs=LAB08_SPECS,
+                        make_potential=lambda b, d: PotentialCSpatialLagLinearRegressionMix(
+                            backend=b, potential_data=[copy.deepcopy(LAB08_SPECS)], demand=d,
+                            land_use_types=CSAC_LUS, land_use_no_data="outros", start_year=CSAC_YEARS[0]))
 LAB07_DECLARED = [*[v for row in LAB07_DEMAND for v in row], *_SPEC_NUMBERS, 2000.0, *_ALLOC_COMMON]
 
 
@@ -544,6 +582,7 @@ SCENARIOS: dict[str, Scenario] = {
     "lab05": Scenario("lab05", lambda: _spatial_lag({}, saturation=False, years=CSAC_YEARS, max_difference=1643.0,
                                                     demand_layers=["f2011", "d2011", "f2014", "d2014"],
                                                     demand_factory=_csac_three_dates), LAB05_DECLARED),
+    "lab08": Scenario("lab08", lab08, LAB08_DECLARED),
     "lab09": Scenario("lab09", lab09, LAB09_DECLARED),
     "lab11": Scenario("lab11", lab11, LAB11_DECLARED),
     "lab12": Scenario("lab12", lab12, LAB11_DECLARED),
