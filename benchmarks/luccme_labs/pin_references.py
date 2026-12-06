@@ -23,7 +23,7 @@ URL = "https://raw.githubusercontent.com/LambdaGeo/luccme-goldens/{ref}/{path}"
 
 
 def git(clone: Path, *args: str) -> bytes:
-    r = subprocess.run(["git", "-C", str(clone), *args], capture_output=True)
+    r = subprocess.run(["git", "-C", str(clone), *args], capture_output=True, check=False)
     if r.returncode:
         sys.exit(f"git {' '.join(args)}: {r.stderr.decode().strip()}")
     return r.stdout
@@ -39,10 +39,10 @@ def main() -> int:
     clone = Path(a.goldens)
 
     old = TOML.read_text()
-    paths = re.findall(r'^"([^"]+)" = "[0-9a-f]{64}"', old, re.M)
+    paths = re.findall(r'^"([^"]+)" = "[0-9a-f]{64}"', old, re.MULTILINE)
     commit = git(clone, "rev-parse", f"{a.ref}^{{commit}}").decode().strip()
     new = {p: hashlib.sha256(git(clone, "show", f"{a.ref}:{p}")).hexdigest() for p in paths}
-    was = dict(re.findall(r'^"([^"]+)" = "([0-9a-f]{64})"', old, re.M))
+    was = dict(re.findall(r'^"([^"]+)" = "([0-9a-f]{64})"', old, re.MULTILINE))
     changed = [p for p in paths if was[p] != new[p]]
 
     lines = [

@@ -1,0 +1,8 @@
+# Same as disslucc: ruff's default rule set, pinned ruff (requirements-dev.txt /
+# CI), so a ruff upgrade cannot start failing CI with no code change here.
+line-length = 120
+target-version = "py311"
+
+[lint.isort]
+# benchmarks/luccme_labs/ modules imported by sys.path, not installed
+known-first-party = ["references", "run", "scenarios"]

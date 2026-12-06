@@ -8,8 +8,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "benchmarks" / "luccme_labs"))
 
-import run as bench  # noqa: E402
-from scenarios import SCENARIOS  # noqa: E402
+import run as bench
+from scenarios import SCENARIOS
 
 NAMES = list(bench.LABS)
 

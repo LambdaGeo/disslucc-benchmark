@@ -9,18 +9,13 @@ each one against the Lua text (a typo fails before any simulation is compared).
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-from dissmodel.core import Environment, Model
-from dissmodel.geo.raster.backend import RasterBackend
-
 from disslucc import (
-    PotentialCSampleBased,
-    PotentialCSpatialLagLinearRegressionMix,
     AllocationClueLike,
     AllocationClueLikeSaturation,
     AllocationDClueSLike,
@@ -33,6 +28,8 @@ from disslucc import (
     InverseDistanceRuleSpec,
     LogisticRegressionSpec,
     NeighAttractSpec,
+    PotentialCSampleBased,
+    PotentialCSpatialLagLinearRegressionMix,
     PotentialDInverseDistanceRule,
     PotentialDLogisticRegression,
     PotentialDLogisticRegressionNeighAttract,
@@ -49,6 +46,8 @@ from disslucc import (
     SpatialLagMixSpec,
     SpatialLagRegressionSpec,
 )
+from dissmodel.core import Environment, Model
+from dissmodel.geo.raster.backend import RasterBackend
 
 import references as ref
 

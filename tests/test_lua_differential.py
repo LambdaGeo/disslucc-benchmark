@@ -24,8 +24,6 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "benchmarks" / "luccme_labs"))
-import references as ref  # noqa: E402
-
 from disslucc.components.allocation.saturation import (
     compute_change,
     correct_cell_change,
@@ -33,6 +31,8 @@ from disslucc.components.allocation.saturation import (
 )
 from disslucc.components.potential.spatial_lag import spatial_lag_regression
 from disslucc.schemas import SaturationAllocationSpec, SpatialLagRegressionSpec
+
+import references as ref
 
 lupa = pytest.importorskip("lupa")
 

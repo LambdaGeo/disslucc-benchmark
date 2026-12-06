@@ -26,7 +26,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import references as ref  # noqa: E402
+import references as ref
 
 LABS = tomllib.loads((HERE / "labs.toml").read_text())
 CATALOG = tomllib.loads((HERE / "catalog.toml").read_text())
@@ -178,7 +178,7 @@ def main() -> int:
         print(f"==> {name} ({scenario.lab})", file=sys.stderr)
         problems = provenance(name, spec, scenario)
         res = compare(name, spec, scenario, scenario.run())
-        ok, failed = verdict(spec, res)
+        _, failed = verdict(spec, res)
         failed = problems + failed
         expect = spec.get("expect", "match")
         status = "differs (by design)" if expect == "differs" else ("match" if not failed else "FAIL: " + "; ".join(failed))
@@ -198,7 +198,8 @@ def main() -> int:
         {"disslucc": version("disslucc"), "dissmodel": version("dissmodel"), "goldens_ref": ref.REF, "goldens_commit": ref.COMMIT, "goldens_doi": ref.DOI,
          "scenarios": [{k: v for k, v in r.items() if k != "spec"} | {"spec": r["spec"]} for r in results]}, indent=2))
     if os.environ.get("GITHUB_STEP_SUMMARY"):
-        Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a").write(f"### {header}\n\n{table}\n")
+        with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as f:
+            f.write(f"### {header}\n\n{table}\n")
     return 1 if failures else 0
 
 
