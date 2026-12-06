@@ -160,6 +160,7 @@ def lab01(cell_correction: bool, max_difference: float = 5000.0) -> Run:
         allocation_data=[AllocationSpec(static=s, min_value=a, max_value=b, min_change=c, max_change=d)
                          for s, a, b, c, d in _ALLOC_FLAGS],
         max_difference=max_difference, cell_correction=cell_correction,
+        land_use_no_data="outros",   # landUseNoData of lab01.lua (model level, so the allocation sees it too)
     )
     rec = _Recorder(backend=backend, rows=rows, cols=cols, land_use_types=CSAC_LUS)
     env.run()
@@ -285,6 +286,7 @@ def _spatial_lag(updates: dict[int, str], *, saturation: bool, years: list[int],
             allocation_data=[AllocationSpec(static=s, min_value=a, max_value=b, min_change=c, max_change=d)
                              for s, a, b, c, d in _ALLOC_FLAGS],
             max_difference=max_difference, cell_correction=False,
+            land_use_no_data="outros",   # landUseNoData of lab02-07.lua
         )
     rec = _Recorder(backend=backend, rows=rows, cols=cols, land_use_types=CSAC_LUS)
     env.run()
