@@ -17,7 +17,7 @@ No reference data is stored here. Goldens, lab scripts and input layers are down
 
 ```bash
 git clone https://github.com/LambdaGeo/disslucc-benchmark && cd disslucc-benchmark
-make install        # disslucc 0.5.0 (PyPI) + dependencies
+make install        # disslucc 0.6.0 (PyPI) + dependencies
 make benchmark      # downloads the references (~20 MB, once), runs, prints the table; exit 1 if a criterion is missed
 make coverage       # which of the 21 labs disslucc covers
 make timing         # time and peak memory of each scenario (informational)
@@ -39,7 +39,7 @@ The thresholds are **regression guards**, set just above what was measured, not 
 
 ## 3. Results
 
-disslucc 0.5.0 · dissmodel 0.6.5 · goldens: `luccme-goldens` `v1.1.0` (TerraME 2.0.1 + LuccME 3.1).
+disslucc 0.6.0 · dissmodel 0.7.0 · goldens: `luccme-goldens` `v1.1.0` (TerraME 2.0.1 + LuccME 3.1).
 
 | Scenario | Components | Cells | Years | Iterations vs TerraME | MAE (worst column) | Max abs error | Criterion | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -50,15 +50,28 @@ disslucc 0.5.0 · dissmodel 0.6.5 · goldens: `luccme-goldens` `v1.1.0` (TerraME
 | `lab05` | lab04 with `DemandComputeThreeDates` (middle year 2011, final year 2014) | 6,574 | 2008–2014 | identical | 1.5e-08 | 2.3e-06 | iterations exact, max ≤ 1e-5 | match |
 | `lab06` | same as lab03 + `updateYears = {2009}` (`ti` from `csAC_2009`) | 6,574 | 2008–2014 | identical | 2.3e-13 | 5.0e-13 | same as lab03 | match |
 | `lab07` | same as lab02 to 2025, `updateYears = {2009, 2020}` (`ti` from `csAC_2009`; `uc_us`, `uc_pi` from `csAC_cenarioA_2020`) | 6,574 | 2008–2025 | identical | 1.7e-08 | 3.0e-06 | iterations exact, max ≤ 1e-5 | match |
+| `lab08` | lab02 with CSpatialLagLinearRegressionMix (a `rodovias` term in `d`'s regression; the roads model never switches: no `updateYears`) | 6,574 | 2008–2014 | identical | 1.4e-08 | 2.3e-06 | iterations exact, max ≤ 1e-5 | match |
+| `lab09` | PreComputed + CSampleBased + CClueLike (5000) | 6,574 | 2008–2014 | identical | 1.4e-08 | 4.5e-07 | iterations exact, max ≤ 1e-6 | match |
+| `lab10` | PreComputed + DNeighSimpleRule + DSimpleOrdering | 5,914 | 1999–2004 | n/a (no loop) | 9.2e-16 | 4.3e-13 | max ≤ 1e-9 | match |
+| `lab11` | PreComputed + DInverseDistanceRule + DSimpleOrdering | 5,914 | 1999–2004 | n/a (no loop) | 2.9e-08 | 8.2e-06 | max ≤ 1e-4 | match |
+| `lab12` | PreComputed + DNeighInverseDistanceRule + DSimpleOrdering | 5,914 | 1999–2004 | n/a (no loop) | 2.9e-08 | 8.2e-06 | max ≤ 1e-4 | match |
+| `lab13` | PreComputed + DLogisticRegression + DSimpleOrdering | 5,914 | 1999–2004 | n/a (no loop) | 3.0e-08 | 1.2e-07 | max ≤ 1e-6 | match |
+| `lab14` | PreComputed + DLogisticRegressionNeighAttract + DClueSLike (500) | 5,914 | 1999–2004 | identical | 9.0e-08 | 3.0e-07 | iterations exact, max ≤ 1e-6 | match |
 | `lab15` | PreComputed + DLogisticRegression + DClueSLike (300) | 5,914 | 1999–2004 | identical | 3.0e-08 | 1.2e-07 | iterations exact, max ≤ 1e-6 | match |
 | `lab16` | lab15 with `DemandComputeTwoDates` (final year 2004, layers `f04`/`d04`) | 5,914 | 1999–2004 | identical | 3.0e-08 | 1.2e-07 | iterations exact, max ≤ 1e-6 | match |
 | `lab17` | lab16 with `DemandComputeThreeDates` (middle year 2004, final year 2007) | 5,914 | 1999–2004 | identical | 3.0e-08 | 1.2e-07 | iterations exact, max ≤ 1e-6 | match |
+| `lab18` | PreComputed + DSampleBased + DClueSLike (5000) | 5,914 | 1999–2004 | identical | 1.1e-08 | 5.6e-08 | iterations exact, max ≤ 1e-6 | match |
+| `lab19` | lab20 with DClueSNeighOrdering | 5,914 | 1999–2004 | identical | 6.7e-08 | 2.7e-07 | iterations exact, max ≤ 1e-6 | match (36 values NaN in both) |
+| `lab20` | ComputeTwoDates + DLogisticRegressionNeighAttractRepulsion + DClueSLike | 5,914 | 1999–2004 | identical | 6.7e-08 | 2.7e-07 | iterations exact, max ≤ 1e-6 | match (36 values NaN in both) |
+| `lab21` | PreComputed + DLogisticRegression + DClueSNeighOrdering (500) | 5,914 | 1999–2004 | identical | 3.0e-08 | 1.2e-07 | iterations exact, max ≤ 1e-6 | match |
 | `lab01_md1643` | `lab01` with `maxDifference` 1643 (`MD=1643`): the convergence loop runs, **0,0,8,26,18,17,17** iterations per year | 6,574 | 2008–2014 | identical | 3.0e-08 | 5.1e-07 | iterations exact, max ≤ 1e-6 | match |
 | `lab15_md10` | `lab15` with `maxDifference` 10 (`MD=10`): **0,67,56,56,61,61** iterations per year | 5,914 | 1999–2004 | identical | 3.0e-08 | 1.2e-07 | iterations exact, max ≤ 1e-6 | match |
 | `lab01_md1643/cell_correction` | `lab01_md1643` with disslucc's default: **0,0,0,14,17,16,16** iterations per year (TerraME: 0,0,8,26,18,17,17) | 6,574 | 2008–2014 | differ | 2.6e-03 | 2.7e-02 | reported only | differs (by design) |
 | `lab01/cell_correction` | `lab01` with disslucc's default | 6,574 | 2008–2014 | identical | 1.4e-03 | 3.9e-02 | reported only | differs (by design) |
 
 The 5e-13 of lab03/lab06 is the precision of the goldens (12 decimals). The 1e-7 of lab01/lab15/lab16/lab17 and the up to 3e-6 of lab02/lab04/lab05/lab07 (almost all in the `f` potential) are float32 noise of the raster backend and of the CClueLike path.
+
+The discrete labs with `DSimpleOrdering` (lab10–lab13) have no convergence loop, so TerraME logs no iterations. Their allocation sorts cells by potential and takes them in order; ties are broken as TerraME does, with a port of Lua 5.3's `table.sort` on the cells in `cs.cells` order (cell ids `"C{col}L{row}"` sorted as text), so a single cell allocated differently would show as an error of 1. lab11/lab12 allow 1e-4 because the inverse-distance potential reaches −489 where a distance is near zero and the drivers are read as float32. In lab19/lab20, two cells divide by zero in the neighbour repulsion term and are NaN in TerraME too (36 values over the years and columns); NaN in both counts as agreement and is reported in the status.
 
 ### What the results look like
 
@@ -78,18 +91,20 @@ In `lab01_md1643/cell_correction` the 2014 MAE is **0.0036** in `f` and in `d` (
 
 `make coverage` prints the table; the source is `benchmarks/luccme_labs/catalog.toml`, read from each lab's Lua script.
 
-**Validated: 10 of 21 labs** (lab01, lab02, lab03, lab04, lab05, lab06, lab07, lab15, lab16, lab17), plus two `maxDifference` variants that exercise the convergence loop. **All components implemented in disslucc: 10 of 21**: exactly those ten, so no remaining lab can be validated with the components that exist today. Labs missing a single component: lab08, lab09, lab13, lab14, lab18 and lab21 (one potential or allocation each). The missing components of every lab are in the `missing` field of the catalog.
+**Validated: 21 of 21 labs**, plus two `maxDifference` variants that exercise the convergence loop. Every component the labs use is implemented in disslucc (0.6.0 added the eleven that were missing: lab08–lab14 and lab18–lab21). Not ported, because no lab uses them: `DemandExternalModel` and GAL neighbourhood files.
 
 > `catalog.toml` differs from the table in the `luccme-goldens` README in some labs (for example lab09 and lab13). The catalog follows the Lua scripts, which are what TerraME ran.
 
 ## 5. Limits of this evidence
 
-- **The package labs barely exercise the convergence loop.** In lab01 to lab07 and lab15 to lab17 the allocation is accepted at the first pass every year (iterations are `0`), so "iterations identical" says little there. That is why the two variants exist: with a smaller `maxDifference` the loop runs 8 to 67 times per year, and disslucc reproduces TerraME's iteration count in every year.
+- **The package labs barely exercise the convergence loop.** In every lab with a loop (lab01–lab09, lab14–lab21) the allocation is accepted at the first pass every year (iterations are `0`), so "iterations identical" says little there. That is why the two variants exist: with a smaller `maxDifference` the loop runs 8 to 67 times per year, and disslucc reproduces TerraME's iteration count in every year.
 - **The variants are the same lab with `MD=` overriding `maxDifference`.** The golden's manifest records the override and the benchmark checks it against the scenario. They reproduce, to 1e-12, the copies kept in the disslucc repository, which came from the original scripts (`lab1_main.lua` and `lab6_main.lua`).
 - **lab04, lab05, lab16 and lab17 check the demand components, not new allocation behaviour.** Each is lab02 or lab15 with the demand computed from the layers, so their outputs are close to those of the lab they derive from (compare the errors in the table). lab17 ends in 2004, before its final year 2007, so it uses only the first segment and gives the same result as lab16.
 - **lab15 (package) is nearly non-discriminative.** With `maxDifference` 300 a static ranking by `prob_d − prob_f` already reproduces its output; the match shows the regression coefficients were transcribed correctly. `lab15_md10` is the one that exercises CLUE-S.
 - **lab03 and lab06 do not reach `correctCellChange` nor saturation** (`changeLimiarValue = 1`). Those branches are checked against the original Lua on synthetic cases in the disslucc repository (`tests/test_lua_differential.py`), which are not part of this benchmark.
 - **The scenarios do not exercise the executor or the rasterization.** They build each lab's model by hand and match cells by their own `row`/`col`; the executor and TOML path that a user runs rasterizes the layer at a `resolution` and, for `cs_moju`, loses cells (5,842 of 5,914 in the lab15 example), so it cannot be compared cell by cell with a TerraME golden.
+- **`modify()` of the sample-based and Mix potentials is not checked here.** It runs only when the allocation iterates, and lab08/lab09 accept the first pass. disslucc has unit tests for it; a golden with a smaller `maxDifference` (as `lab01_md1643`) would check it.
+- **Tie order depends on Lua's sort.** When Lua 5.3 would draw a clock-based pivot (very unbalanced partitions), not even TerraME reproduces its own order; disslucc warns. No lab reaches it.
 - This is **engineering validation** (same results as a reference run), not scientific validation against observed data.
 
 ## 6. Timing (informational)
@@ -108,11 +123,11 @@ The scenarios call the disslucc models directly and **do not go through the exec
 
 | Level | Artifact | Pinned version |
 | --- | --- | --- |
-| Engine | [`disslucc`](https://github.com/DisSModel/disslucc) | `0.5.0` on PyPI, DOI [10.5281/zenodo.23219338](https://doi.org/10.5281/zenodo.23219338) (`requirements.txt`) |
+| Engine | [`disslucc`](https://github.com/DisSModel/disslucc) | `0.6.0` on PyPI (`requirements.txt`; DOI of each release on Zenodo, see disslucc's `CITATION.cff`) |
 | Reference outputs, lab scripts, input layers | [`luccme-goldens`](https://github.com/LambdaGeo/luccme-goldens) | `v1.1.0`, DOI [10.5281/zenodo.23161342](https://doi.org/10.5281/zenodo.23161342) (`references.toml`, every file with its SHA-256) |
 | Lua components (differential test) | [`terrame-docker`](https://github.com/profsergiocosta/terrame-docker) | `v0.4.2`, DOI [10.5281/zenodo.23160784](https://doi.org/10.5281/zenodo.23160784) (`[lua_files]` in `references.toml`, SHA-256) |
 | Reference generator | [`terrame-docker`](https://github.com/LambdaGeo/terrame-docker) / `profsergiocosta/terrame-luccme` | TerraME 2.0.1 + LuccME 3.1, recorded in each golden's `manifest.json` |
-| Benchmark | this repository | `v0.2.1` (DOI of this release on Zenodo; see `CITATION.cff`) |
+| Benchmark | this repository | `v0.3.0` (DOI of this release on Zenodo; see `CITATION.cff`) |
 
 To use another version of the goldens: `make pins REF=<tag> GOLDENS=../luccme-goldens [DOI=...]`. It rewrites `references.toml` with the hashes read from `git show <ref>:<path>`, so nothing is copied by hand; a modified file fails with a hash mismatch.
 
@@ -121,7 +136,7 @@ To use another version of the goldens: `make pins REF=<tag> GOLDENS=../luccme-go
 ```text
 disslucc-benchmark/
 ├── Makefile                      # install, benchmark, coverage, references, test
-├── requirements.txt              # disslucc pinned to the released 0.5.0
+├── requirements.txt              # disslucc pinned to the released 0.6.0
 ├── benchmarks/luccme_labs/
 │   ├── references.toml           # luccme-goldens release + SHA-256 of every file used
 │   ├── references.py             # download + hash check (pooch)
@@ -138,9 +153,8 @@ disslucc-benchmark/
 
 Pending:
 
-- Next labs: those missing a single component (section 4).
+- Goldens with a smaller `maxDifference` for lab08/lab09, so `modify()` is compared too (section 5).
 - Not migrated from disslucc: the discriminance tests and the Pontius & Millones metrics; they test the implementation rather than parity with a golden. (The finding of the lab15 test is recorded in section 5.)
-- Remove `benchmark/` from disslucc and point its tests and docs here, once this benchmark is accepted.
 
 ## 9. Citation
 

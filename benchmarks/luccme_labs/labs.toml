@@ -163,7 +163,7 @@ max_abs_error = 1e-6
 
 [lab21]
 # lab15's potential with AllocationDClueSNeighOrdering (maxDifference 500; d may go back to f). The
-# ordering block moves <lu>_out values between cells in cs.cells order (by column, then row), so
+# ordering block moves <lu>_out values between cells in cs.cells order (cell ids "C{col}L{row}" as text), so
 # 428 cell-years of the golden have _out that do not sum to 1; they are compared like any other.
 expect = "match"
 iterations = "exact"
