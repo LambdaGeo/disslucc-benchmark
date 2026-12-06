@@ -56,6 +56,40 @@ expect = "match"
 iterations = "exact"
 max_abs_error = 1e-5
 
+[lab10]
+# lab13 with PotentialDNeighSimpleRule. The neighbour shares take ~20 values, so TerraME picks part of
+# each tie block; disslucc breaks ties with Lua 5.3's table.sort (TerraME's) on the cells in cs.cells
+# order, so the allocation is compared cell by cell. Potentials are exact rationals (k/n).
+expect = "match"
+max_abs_error = 1e-9
+
+[lab11]
+# lab13's allocation with PotentialDInverseDistanceRule. The potential reaches -489 where a distance
+# is near zero; the goldens keep 12 decimals and the drivers are read as float32, so the error is
+# measured relative to that range (allocation: a single cell allocated differently is an error of 1).
+expect = "match"
+max_abs_error = 1e-4
+
+[lab12]
+# lab11 plus the share of Moore neighbours in the class; same tolerance as lab11 (the rule part
+# reaches -489 and the drivers are read as float32).
+expect = "match"
+max_abs_error = 1e-4
+
+[lab13]
+# lab15's demand and potential with AllocationDSimpleOrdering: no convergence loop (TerraME logs no
+# iterations), so no iterations criterion. A single cell allocated differently is an error of 1.
+expect = "match"
+max_abs_error = 1e-6
+
+[lab14]
+# lab15's betas, const 0.01 / elasticity 0.5 for every class, with neighbour attraction
+# (PotentialDLogisticRegressionNeighAttract) and DClueSLike (maxDifference 500: TerraME accepts the
+# first pass every year, 0 iterations).
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
 [lab15]
 expect = "match"
 iterations = "exact"
@@ -76,6 +110,20 @@ max_abs_error = 1e-6
 # Variants: the same lab with a smaller `maxDifference`, so the allocation's convergence loop
 # actually runs (the lab scripts accept every year at the first pass).
 
+[lab08]
+# lab02 with PotentialCSpatialLagLinearRegressionMix: a rodovias term in d's regression, and a roads
+# model that never switches here (no updateYears: rodovias never changes). Same tolerance as lab02.
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-5
+
+[lab09]
+# csAC with PotentialCSampleBased and CClueLike (maxDifference 5000: TerraME accepts the first pass every
+# year, so the potential's modify() is never called here).
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
 [lab01_md1643]
 expect = "match"
 iterations = "exact"
@@ -90,3 +138,33 @@ max_abs_error = 1e-6
 # disslucc's default against the md1643 golden; the deviation that docs/validation.md reports.
 expect = "differs"
 iterations = "exact"
+
+[lab18]
+# lab15's demand with PotentialDSampleBased and DClueSLike (maxDifference 5000: TerraME accepts the first
+# pass every year). The potential is the test here.
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
+[lab19]
+# lab20 with AllocationDClueSNeighOrdering: tau_<lu> from the potential enters both the convergence loop
+# and the ordering block that moves <lu>_out. TerraME accepts the first pass every year.
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
+[lab20]
+# lab15 with PotentialDLogisticRegressionNeighAttractRepulsion (percNeighborsUse 0.5, affinity matrix);
+# the potential writes tau_<lu>, which DClueSLike adds as (1 + tau) * pot. TerraME accepts the first
+# pass every year.
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6
+
+[lab21]
+# lab15's potential with AllocationDClueSNeighOrdering (maxDifference 500; d may go back to f). The
+# ordering block moves <lu>_out values between cells in cs.cells order (cell ids "C{col}L{row}" as text), so
+# 428 cell-years of the golden have _out that do not sum to 1; they are compared like any other.
+expect = "match"
+iterations = "exact"
+max_abs_error = 1e-6

@@ -1,5 +1,5 @@
 # Engine under test: disslucc, the released version the results were produced with.
-disslucc==0.5.0
+disslucc==0.6.0
 
 # Reference download (SHA-256 verified) and analysis
 pooch>=1.8.0

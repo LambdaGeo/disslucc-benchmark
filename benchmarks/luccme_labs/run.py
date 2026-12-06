@@ -26,7 +26,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import references as ref  # noqa: E402
+import references as ref
 
 LABS = tomllib.loads((HERE / "labs.toml").read_text())
 CATALOG = tomllib.loads((HERE / "catalog.toml").read_text())
@@ -64,9 +64,16 @@ def compare(name: str, spec: dict, scenario, result) -> dict:
     years = sorted(golden.index.get_level_values("year").unique())
     joined = result.table.join(golden[result.table.columns], how="outer", rsuffix="_ref")
     out = {"cells": int(golden.groupby(level="year").size().iloc[0]), "years": f"{years[0]}–{years[-1]}", "columns": {}}
-    out["aligned"] = bool(joined.notna().all().all())
+    # Same cells and years on both sides. A value can still be NaN: LuccME itself divides by zero in
+    # some components (e.g. lab20's NeighAttractRepulsion on two cells); NaN on both sides counts as
+    # agreement (and is reported), NaN on one side only as an infinite error.
+    out["aligned"] = bool(result.table.index.sort_values().equals(golden.index))
+    out["nan_both"] = 0
     for col in result.table.columns:
-        err = (joined[col] - joined[f"{col}_ref"]).abs()
+        ours, theirs = joined[col], joined[f"{col}_ref"]
+        both, one = ours.isna() & theirs.isna(), ours.isna() ^ theirs.isna()
+        err = (ours - theirs).abs().mask(both, 0.0).mask(one, np.inf)
+        out["nan_both"] += int(both.sum())
         by_year = err.groupby(level="year")
         out["columns"][col] = {
             "mae": float(err.mean()), "max": float(err.max()),
@@ -99,6 +106,13 @@ def verdict(spec: dict, res: dict) -> tuple[bool, list[str]]:
     return not failed, failed
 
 
+def _iterations_cell(it: dict) -> str:
+    # An allocation without a convergence loop (DSimpleOrdering) has no iterations, and TerraME logs none.
+    if not it["disslucc"] and all(v is None for v in it["terrame"]):
+        return "n/a (no loop)"
+    return "identical" if it["match"] else "differ"
+
+
 def render(results: list[dict]) -> str:
     lines = [
         "| Scenario | Lab | Cells | Years | Iterations vs TerraME | MAE (worst col.) | Max abs err | Criterion | Status |",
@@ -116,9 +130,11 @@ def render(results: list[dict]) -> str:
         if "max_error_rel" in spec:
             crit.append("log max error")
         status = r["status"]
+        if res.get("nan_both"):
+            status += f" ({res['nan_both']} values NaN in both)"
         lines.append(
             f"| `{r['name']}` | {r['lab']} | {res['cells']:,} | {res['years']} | "
-            f"{'identical' if res['iterations']['match'] else 'differ'} | {res['worst_mae']:.2e} | {res['worst_max']:.2e} | "
+            f"{_iterations_cell(res['iterations'])} | {res['worst_mae']:.2e} | {res['worst_max']:.2e} | "
             f"{', '.join(crit) or 'reported only'} | {status} |"
         )
     return "\n".join(lines)
@@ -162,7 +178,7 @@ def main() -> int:
         print(f"==> {name} ({scenario.lab})", file=sys.stderr)
         problems = provenance(name, spec, scenario)
         res = compare(name, spec, scenario, scenario.run())
-        ok, failed = verdict(spec, res)
+        _, failed = verdict(spec, res)
         failed = problems + failed
         expect = spec.get("expect", "match")
         status = "differs (by design)" if expect == "differs" else ("match" if not failed else "FAIL: " + "; ".join(failed))
@@ -182,7 +198,8 @@ def main() -> int:
         {"disslucc": version("disslucc"), "dissmodel": version("dissmodel"), "goldens_ref": ref.REF, "goldens_commit": ref.COMMIT, "goldens_doi": ref.DOI,
          "scenarios": [{k: v for k, v in r.items() if k != "spec"} | {"spec": r["spec"]} for r in results]}, indent=2))
     if os.environ.get("GITHUB_STEP_SUMMARY"):
-        Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a").write(f"### {header}\n\n{table}\n")
+        with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as f:
+            f.write(f"### {header}\n\n{table}\n")
     return 1 if failures else 0
 
 

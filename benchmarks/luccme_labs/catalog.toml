@@ -58,50 +58,50 @@ update_years = "2009, 2020"
 id = "lab08"
 paradigm = "Continuous"
 components = "DemandPreComputed + PotentialCSpatialLagLinearRegressionMix + AllocationCClueLike"
-implemented = "partial"
-missing = "PotentialCSpatialLagLinearRegressionMix"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab09"
 paradigm = "Continuous"
 components = "DemandPreComputed + PotentialCSampleBased + AllocationCClueLike"
-implemented = "partial"
-missing = "PotentialCSampleBased"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab10"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDNeighSimpleRule + AllocationDSimpleOrdering"
-implemented = "partial"
-missing = "PotentialDNeighSimpleRule, AllocationDSimpleOrdering"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab11"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDInverseDistanceRule + AllocationDSimpleOrdering"
-implemented = "partial"
-missing = "PotentialDInverseDistanceRule, AllocationDSimpleOrdering"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab12"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDNeighInverseDistanceRule + AllocationDSimpleOrdering"
-implemented = "partial"
-missing = "PotentialDNeighInverseDistanceRule, AllocationDSimpleOrdering"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab13"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDLogisticRegression + AllocationDSimpleOrdering"
-implemented = "partial"
-missing = "AllocationDSimpleOrdering"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab14"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDLogisticRegressionNeighAttract + AllocationDClueSLike"
-implemented = "partial"
-missing = "PotentialDLogisticRegressionNeighAttract"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab15"
@@ -128,27 +128,27 @@ missing = ""
 id = "lab18"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDSampleBased + AllocationDClueSLike"
-implemented = "partial"
-missing = "PotentialDSampleBased"
+implemented = "all"
+missing = ""
 update_years = "2009"
 
 [[lab]]
 id = "lab19"
 paradigm = "Discrete"
 components = "DemandComputeTwoDates + PotentialDLogisticRegressionNeighAttractRepulsion + AllocationDClueSNeighOrdering"
-implemented = "partial"
-missing = "PotentialDLogisticRegressionNeighAttractRepulsion, AllocationDClueSNeighOrdering"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab20"
 paradigm = "Discrete"
 components = "DemandComputeTwoDates + PotentialDLogisticRegressionNeighAttractRepulsion + AllocationDClueSLike"
-implemented = "partial"
-missing = "PotentialDLogisticRegressionNeighAttractRepulsion"
+implemented = "all"
+missing = ""
 
 [[lab]]
 id = "lab21"
 paradigm = "Discrete"
 components = "DemandPreComputed + PotentialDLogisticRegression + AllocationDClueSNeighOrdering"
-implemented = "partial"
-missing = "AllocationDClueSNeighOrdering"
+implemented = "all"
+missing = ""

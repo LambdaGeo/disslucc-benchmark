@@ -36,7 +36,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import references as ref  # noqa: E402
+import references as ref
 
 ELAPSED_RE = re.compile(r"Elapsed time:\s*(\d+):(\d{2}):(\d{2})")
 
@@ -78,7 +78,7 @@ def environment() -> dict:
 
 def worker(name: str) -> None:
     """One timed run in this process; prints a JSON line."""
-    from scenarios import SCENARIOS  # noqa: E402  (imports disslucc; not timed)
+    from scenarios import SCENARIOS
 
     t0 = time.perf_counter()
     SCENARIOS[name].run()
@@ -90,7 +90,7 @@ def worker(name: str) -> None:
 def measure(name: str, reps: int) -> dict:
     rows = []
     for rep in range(reps + 1):
-        r = subprocess.run([sys.executable, str(Path(__file__)), "--worker", name], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(Path(__file__)), "--worker", name], capture_output=True, text=True, check=False)
         if r.returncode:
             sys.exit(f"{name}: {r.stderr[-800:]}")
         out = json.loads(r.stdout.strip().splitlines()[-1])
@@ -123,7 +123,7 @@ def main() -> int:
     if unknown:
         sys.exit(f"unknown scenario(s): {unknown}; available: {list(labs)}")
 
-    from scenarios import SCENARIOS  # noqa: E402
+    from scenarios import SCENARIOS
 
     result = {"engine": f"disslucc {version('disslucc')}", "goldens_ref": ref.REF, "environment": environment(),
               "warmup": "rep 0 excluded", "scenarios": {}}

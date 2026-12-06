@@ -1,10 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-06)
 
+All 21 LuccME labs validated against the TerraME goldens (was 10 of 21), with disslucc 0.6.0.
+
+- New scenarios: lab08 (CSpatialLagLinearRegressionMix), lab09 (CSampleBased), lab10 (DNeighSimpleRule),
+  lab11 (DInverseDistanceRule), lab12 (DNeighInverseDistanceRule), lab13 (DSimpleOrdering), lab14
+  (DLogisticRegressionNeighAttract), lab18 (DSampleBased), lab19 (DClueSNeighOrdering), lab20
+  (DLogisticRegressionNeighAttractRepulsion), lab21 (DClueSNeighOrdering). Every lab in `catalog.toml` is
+  implemented.
+- `run.py`: values NaN in both disslucc and the golden count as agreement and are reported in the status
+  (two cells of lab19/lab20 divide by zero in TerraME too); scenarios with no convergence loop report
+  "n/a (no loop)" instead of comparing iterations.
+- Labs 01-07 pass `land_use_no_data="outros"` to `AllocationClueLike`, as `landUseNoData` in the Lua. No number
+  changes.
+- `ruff.toml` and a lint job in CI (ruff pinned to 0.16, as in disslucc).
 - Documentation: a figure of a continuous (`lab01`) and a discrete (`lab15_md10`) model, disslucc against the TerraME
-  golden, in the README (`make figure`, `benchmarks/luccme_labs/figure_models.py`, `docs/fig_models.png`). No scenario,
-  criterion or result changes. `requirements.txt` adds `matplotlib`, used only by the figure.
+  golden, in the README (`make figure`, `benchmarks/luccme_labs/figure_models.py`, `docs/fig_models.png`).
+  `requirements.txt` adds `matplotlib`, used only by the figure.
 
 ## 0.2.0 (2026-10-07)
 

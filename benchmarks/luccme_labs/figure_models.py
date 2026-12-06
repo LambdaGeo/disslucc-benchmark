@@ -30,8 +30,8 @@ from matplotlib.patches import Patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import references as ref  # noqa: E402
-from run import LABS, compare  # noqa: E402
+import references as ref
+from run import LABS, compare
 
 CLASS_NAMES = ("forest", "deforested", "other")
 CLASS_COLOURS = ("#3a7d44", "#d95f02", "#c8c8c8")

@@ -9,31 +9,45 @@ each one against the Lua text (a typo fails before any simulation is compared).
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-from dissmodel.core import Environment, Model
-from dissmodel.geo.raster.backend import RasterBackend
-
 from disslucc import (
     AllocationClueLike,
     AllocationClueLikeSaturation,
     AllocationDClueSLike,
+    AllocationDClueSNeighOrdering,
+    AllocationDSimpleOrdering,
     AllocationSpec,
     DemandComputeThreeDates,
     DemandComputeTwoDates,
     DemandPreComputedValues,
+    InverseDistanceRuleSpec,
     LogisticRegressionSpec,
+    NeighAttractSpec,
+    PotentialCSampleBased,
+    PotentialCSpatialLagLinearRegressionMix,
+    PotentialDInverseDistanceRule,
     PotentialDLogisticRegression,
+    PotentialDLogisticRegressionNeighAttract,
+    PotentialDLogisticRegressionNeighAttractRepulsion,
+    PotentialDNeighInverseDistanceRule,
+    PotentialDNeighSimpleRule,
+    PotentialDSampleBased,
     PotentialLinearRegression,
     PotentialSpatialLagRegression,
     RegressionSpec,
+    RoadsModelSpec,
+    SampleBasedSpec,
     SaturationAllocationSpec,
+    SpatialLagMixSpec,
     SpatialLagRegressionSpec,
 )
+from dissmodel.core import Environment, Model
+from dissmodel.geo.raster.backend import RasterBackend
 
 import references as ref
 
@@ -68,7 +82,9 @@ class _Recorder(Model):
     def execute(self):
         snap = {}
         for lu in self.lus:
-            snap[f"{lu}_out"] = np.asarray(self.backend.get(lu), dtype=np.float64)[self.rows, self.cols].copy()
+            # LuccME's <lu>_out where the allocation keeps it apart from the class (DClueSNeighOrdering).
+            out = self.backend.arrays.get(f"{lu}_out", self.backend.get(lu))
+            snap[f"{lu}_out"] = np.asarray(out, dtype=np.float64)[self.rows, self.cols].copy()
             snap[f"{lu}_pot"] = np.asarray(self.backend.get(f"{lu}_pot"), dtype=np.float64)[self.rows, self.cols].copy()
         self.snaps.append(snap)
 
@@ -143,6 +159,7 @@ def lab01(cell_correction: bool, max_difference: float = 5000.0) -> Run:
         allocation_data=[AllocationSpec(static=s, min_value=a, max_value=b, min_change=c, max_change=d)
                          for s, a, b, c, d in _ALLOC_FLAGS],
         max_difference=max_difference, cell_correction=cell_correction,
+        land_use_no_data="outros",   # landUseNoData of lab01.lua (model level, so the allocation sees it too)
     )
     rec = _Recorder(backend=backend, rows=rows, cols=cols, land_use_types=CSAC_LUS)
     env.run()
@@ -155,6 +172,37 @@ LAB01_DECLARED = [
     0.267, -0.0000009922, 0.2294, -0.09867, -0.0000003216, 0.1281, 25.0,
 ]
 LAB01_MAX_DIFFERENCE = 5000.0   # in lab01.lua; a variant overrides it (MD=) and says so in its manifest
+
+# lab09: csAC with PotentialCSampleBased (a cell is in a class's sample when its share is >= 75%) and
+# CClueLike (maxDifference 5000, maxIteration 10000, initialElasticity 0.01; f and d static 0, i.e. free,
+# not -1 as in lab01 -- the two differ only when an elasticity falls below its minimum).
+LAB09_DRIVERS = ["assentamen", "rodovias", "dist_riobr", "rios_todos", "uc_us", "ti", "ap", "uc_pi", "fertilidad"]
+LAB09_SPECS = [SampleBasedSpec(cell_use_percentage=75, attributes_perc=list(LAB09_DRIVERS)),
+               SampleBasedSpec(cell_use_percentage=75, attributes_perc=list(LAB09_DRIVERS)),
+               SampleBasedSpec(cell_use_percentage=75)]
+LAB09_DECLARED = [*[v for row in CSAC_DEMAND for v in row], 25.0, 75.0, 5000.0, 10000.0, 0.01, 0.001, 1.5]
+
+
+def lab09() -> Run:
+    cells = gpd.read_file(ref.layer("csAC"))
+    backend, rows, cols = _grid(cells, CSAC_LUS + LAB09_DRIVERS)
+    env = Environment(end_time=len(CSAC_YEARS) - 1)
+    demand = DemandPreComputedValues(annual_demand=CSAC_DEMAND, land_use_types=CSAC_LUS)
+    potential = PotentialCSampleBased(backend=backend, potential_data=[copy.deepcopy(LAB09_SPECS)],
+                                      land_use_types=CSAC_LUS)
+    allocation = AllocationClueLike(
+        backend=backend, demand=demand, potential=potential, land_use_types=CSAC_LUS,
+        static={"f": 0, "d": 0, "outros": 1}, complementar_lu="f", cell_area=25.0,
+        allocation_data=[AllocationSpec(static=st, min_value=0, max_value=1, min_change=0, max_change=1)
+                         for st in (0, 0, 1)],
+        max_difference=5000.0, max_iteration=10000, initial_elasticity=0.01, min_elasticity=0.001,
+        max_elasticity=1.5, cell_correction=False,
+        land_use_no_data="outros",   # never absorbs a cell's excess (lab09 is the first lab that reaches it)
+    )
+    rec = _Recorder(backend=backend, rows=rows, cols=cols, land_use_types=CSAC_LUS)
+    env.run()
+    return _finish(allocation, rec, CSAC_YEARS)
+
 
 LAB03_SPECS = [
     SpatialLagRegressionSpec(const=0.05266679, ro=0.9124615,
@@ -173,13 +221,17 @@ LAB03_DECLARED = [
 
 
 def _spatial_lag(updates: dict[int, str], *, saturation: bool, years: list[int], demand_rows: list[list[float]] | None = None,
-                 max_difference: float, demand_layers: list[str] | None = None, demand_factory=None) -> Run:
+                 max_difference: float, demand_layers: list[str] | None = None, demand_factory=None,
+                 specs=None, make_potential=None) -> Run:
     """PreComputedValues + CSpatialLagRegression + CClueLikeSaturation (saturation=True: lab03, lab06)
     or CClueLike (lab02, lab07). `updates` maps a year to the layer whose columns replace the
     drivers from that year (LuccME's updateYears)."""
     cells = gpd.read_file(ref.layer("csAC"))
     rows, cols = cells["row"].astype(int).values, cells["col"].astype(int).values
-    drivers_used = sorted({d for s in LAB03_SPECS for d in s.betas})
+    specs = LAB03_SPECS if specs is None else specs
+    drivers_used = sorted({d for s in specs for d in s.betas}
+                          | {d for s in specs if getattr(s, "roads_model", None)
+                             for d in [*s.roads_model.betas, *s.roads_model.attrs]})
     # float64: the saturation/spatial-lag labs are compared at 1e-9 (the goldens keep 12 decimals)
     backend, rows, cols = _grid(cells, CSAC_LUS + drivers_used + (demand_layers or []), dtype=np.float64)
     new_layers = {y: gpd.read_file(ref.layer(name)) for y, name in updates.items()}
@@ -212,8 +264,8 @@ def _spatial_lag(updates: dict[int, str], *, saturation: bool, years: list[int],
         demand = demand_factory(backend)   # lab04/lab05: the demand is read from the layers themselves
     else:
         demand = DemandPreComputedValues(annual_demand=demand_rows, land_use_types=CSAC_LUS)
-    potential = PotentialSpatialLagRegression(
-        backend=backend, potential_data=[copy.deepcopy(LAB03_SPECS)], demand=demand,  # deepcopy: the component writes the adapted const back
+    potential = make_potential(backend, demand) if make_potential else PotentialSpatialLagRegression(
+        backend=backend, potential_data=[copy.deepcopy(specs)], demand=demand,  # deepcopy: the component writes the adapted const back
         land_use_types=CSAC_LUS, land_use_no_data="outros",
     )
     if saturation:
@@ -233,6 +285,7 @@ def _spatial_lag(updates: dict[int, str], *, saturation: bool, years: list[int],
             allocation_data=[AllocationSpec(static=s, min_value=a, max_value=b, min_change=c, max_change=d)
                              for s, a, b, c, d in _ALLOC_FLAGS],
             max_difference=max_difference, cell_correction=False,
+            land_use_no_data="outros",   # landUseNoData of lab02-07.lua
         )
     rec = _Recorder(backend=backend, rows=rows, cols=cols, land_use_types=CSAC_LUS)
     env.run()
@@ -256,6 +309,37 @@ _SPEC_NUMBERS = [
 ]
 _ALLOC_COMMON = [1000.0, 0.1, 0.001, 1.5, 25.0]   # maxIteration, elasticities, cell area
 LAB02_DECLARED = [*[v for row in CSAC_DEMAND for v in row], *_SPEC_NUMBERS, 1643.0, *_ALLOC_COMMON]
+
+# lab08: lab02 with PotentialCSpatialLagLinearRegressionMix -- a rodovias term in d's regression and, for
+# f and d, a roadsModel that switches a cell to another regression for 3 years when rodovias drops by
+# more than 1.5. lab08 has no updateYears, so rodovias never changes and the roads model never switches
+# (the disslucc tests exercise it); the golden checks the rest, rodovias term included.
+LAB08_SPECS = [
+    SpatialLagMixSpec(const=0.05266679, ro=0.9124615,
+                      betas={"uc_us": 0.03789872, "uc_pi": 0.04141921, "ti": 0.04455667},
+                      roads_model=RoadsModelSpec(attrs=["rodovias"], const=0.7392, change=-1.5,
+                                                 betas={"assentamen": -0.2193, "uc_us": 0.1754, "uc_pi": 0.09708,
+                                                        "ti": 0.1207, "dist_riobr": 0.0000002388,
+                                                        "fertilidad": -0.1313})),
+    SpatialLagMixSpec(const=0.01431553, ro=0.9019253,
+                      betas={"rodovias": -0.00000004454423, "assentamen": 0.0443537, "uc_us": -0.01454847,
+                             "dist_riobr": -0.00000002262071, "fertilidad": 0.01701601},
+                      roads_model=RoadsModelSpec(attrs=["rodovias"], const=0.267, change=-1.5,
+                                                 betas={"rodovias": -0.0000009922, "assentamen": 0.2294,
+                                                        "uc_us": -0.09867, "dist_riobr": -0.0000003216,
+                                                        "fertilidad": 0.1281})),
+    SpatialLagMixSpec(const=0, ro=0, betas={}, roads_model=RoadsModelSpec(attrs=["rodovias"], const=0, change=0)),
+]
+LAB08_DECLARED = [*LAB02_DECLARED, -0.00000004454423, 0.7392, -1.5, -0.2193, 0.1754, 0.09708, 0.1207,
+                  0.0000002388, -0.1313, 0.267, -0.0000009922, 0.2294, -0.09867, -0.0000003216, 0.1281]
+
+
+def lab08() -> Run:
+    return _spatial_lag({}, saturation=False, years=CSAC_YEARS, demand_rows=CSAC_DEMAND, max_difference=1643.0,
+                        specs=LAB08_SPECS,
+                        make_potential=lambda b, d: PotentialCSpatialLagLinearRegressionMix(
+                            backend=b, potential_data=[copy.deepcopy(LAB08_SPECS)], demand=d,
+                            land_use_types=CSAC_LUS, land_use_no_data="outros", start_year=CSAC_YEARS[0]))
 LAB07_DECLARED = [*[v for row in LAB07_DEMAND for v in row], *_SPEC_NUMBERS, 2000.0, *_ALLOC_COMMON]
 
 
@@ -303,15 +387,21 @@ LAB15_DECLARED = [
 LAB15_MAX_DIFFERENCE = 300.0
 
 
-def _moju(max_difference: float, make_demand=None, extra: list[str] | None = None) -> Run:
-    """DLogisticRegression + DClueSLike over cs_moju; `make_demand(backend)` builds the demand
-    (a table for lab15, the layers themselves for lab16 and lab17)."""
+def _moju(max_difference: float, make_demand=None, extra: list[str] | None = None, make_allocation=None,
+          make_potential=None) -> Run:
+    """DLogisticRegression + an allocation over cs_moju; `make_demand(backend)` builds the demand
+    (a table for lab15, the layers themselves for lab16 and lab17), `make_potential(backend)` the potential
+    (DLogisticRegression by default) and `make_allocation(backend, demand)` the allocation (DClueSLike by
+    default; DSimpleOrdering for lab11, lab12 and lab13)."""
     cells = gpd.read_file(ref.layer("cs_moju"))
     backend, rows, cols = _grid(cells, MOJU_LUS + MOJU_DRIVERS + (extra or []))
     env = Environment(end_time=len(MOJU_YEARS) - 1)
     demand = make_demand(backend) if make_demand else DemandPreComputedValues(annual_demand=MOJU_DEMAND, land_use_types=MOJU_LUS)
-    PotentialDLogisticRegression(backend=backend, potential_data=[copy.deepcopy(MOJU_SPECS)], land_use_types=MOJU_LUS)
-    allocation = AllocationDClueSLike(
+    if make_potential:
+        make_potential(backend)
+    else:
+        PotentialDLogisticRegression(backend=backend, potential_data=[copy.deepcopy(MOJU_SPECS)], land_use_types=MOJU_LUS)
+    allocation = make_allocation(backend, demand) if make_allocation else AllocationDClueSLike(
         backend=backend, demand=demand, land_use_types=MOJU_LUS,
         transition_matrix=[[[1, 1, 0], [0, 1, 0], [0, 0, 1]]],  # irreversible deforestation
         cell_area=1.0, max_difference=max_difference, max_iteration=1000, factor_iteration=0.0001,
@@ -327,10 +417,15 @@ def lab15(max_difference: float = 300.0) -> Run:
 
 
 # lab16 / lab17: lab15 with the demand computed from the layers (f04/d04 in 2004, f07/d07 in 2007)
+def _moju_two_dates(backend):
+    """lab16's (and lab19's, lab20's) demand: interpolated from the 1999 classes to the 2004 layers."""
+    return DemandComputeTwoDates(
+        backend=backend, land_use_types=MOJU_LUS, final_land_use_types=["f04", "d04", "o"],
+        start_year=1999, end_year=2004, final_year=2004, cell_area=1.0)
+
+
 def lab16() -> Run:
-    return _moju(LAB15_MAX_DIFFERENCE, extra=["f04", "d04"], make_demand=lambda b: DemandComputeTwoDates(
-        backend=b, land_use_types=MOJU_LUS, final_land_use_types=["f04", "d04", "o"],
-        start_year=1999, end_year=2004, final_year=2004, cell_area=1.0))
+    return _moju(LAB15_MAX_DIFFERENCE, extra=["f04", "d04"], make_demand=_moju_two_dates)
 
 
 def lab17() -> Run:
@@ -338,6 +433,136 @@ def lab17() -> Run:
         backend=b, land_use_types=MOJU_LUS,
         middle_land_use_types=["f04", "d04", "o"], final_land_use_types=["f07", "d07", "o"],
         start_year=1999, end_year=2004, middle_year=2004, final_year=2007, cell_area=1.0))
+
+
+# lab13: lab15's demand and potential with AllocationDSimpleOrdering (no convergence loop;
+# maxDifference only checks the result) and landUseNoData = "o".
+LAB13_MAX_DIFFERENCE = 106.0
+
+
+def lab13() -> Run:
+    return _moju(LAB13_MAX_DIFFERENCE, make_allocation=lambda b, d: AllocationDSimpleOrdering(
+        backend=b, demand=d, land_use_types=MOJU_LUS, land_use_no_data="o",
+        cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
+
+
+# lab10: lab13 with PotentialDNeighSimpleRule (the share of Moore neighbours in the class). The shares
+# tie a lot; AllocationDSimpleOrdering breaks ties as TerraME does (Lua 5.3's table.sort on the cells in
+# cs.cells order), so the allocation is compared cell by cell like the other labs.
+def lab10() -> Run:
+    return _moju(LAB13_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDNeighSimpleRule(backend=b, land_use_types=MOJU_LUS),
+                 make_allocation=lambda b, d: AllocationDSimpleOrdering(
+                     backend=b, demand=d, land_use_types=MOJU_LUS, land_use_no_data="o",
+                     cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
+
+
+# lab11: lab13 with PotentialDInverseDistanceRule (const * beta / distance, capped at 1).
+LAB11_SPECS = [
+    InverseDistanceRuleSpec(const=0.01, betas={"dist_estra": -0.3, "dist_br": -0.3}),
+    InverseDistanceRuleSpec(const=0.01, betas={"dist_estra": 0.3, "dist_br": 0.3}),
+    InverseDistanceRuleSpec(const=0.01, betas={}),
+]
+LAB11_DECLARED = [*[float(v) for row in MOJU_DEMAND for v in row], 0.01, -0.3, 0.3, 1.0, LAB13_MAX_DIFFERENCE]
+
+
+def lab11() -> Run:
+    return _moju(LAB13_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDInverseDistanceRule(
+                     backend=b, potential_data=[copy.deepcopy(LAB11_SPECS)], land_use_types=MOJU_LUS),
+                 make_allocation=lambda b, d: AllocationDSimpleOrdering(
+                     backend=b, demand=d, land_use_types=MOJU_LUS, land_use_no_data="o",
+                     cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
+
+
+# lab12: lab11's rule plus the share of Moore neighbours in the class (same parameters as lab11).
+def lab12() -> Run:
+    return _moju(LAB13_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDNeighInverseDistanceRule(
+                     backend=b, potential_data=[copy.deepcopy(LAB11_SPECS)], land_use_types=MOJU_LUS),
+                 make_allocation=lambda b, d: AllocationDSimpleOrdering(
+                     backend=b, demand=d, land_use_types=MOJU_LUS, land_use_no_data="o",
+                     cell_area=1.0, max_difference=LAB13_MAX_DIFFERENCE))
+
+
+# lab14: lab15's betas with const 0.01 and elasticity 0.5 for every class, and neighbour attraction
+# (percNeighborsUse 0.5) -- PotentialDLogisticRegressionNeighAttract; DClueSLike with maxDifference 500.
+LAB14_SPECS = [NeighAttractSpec(const=0.01, elasticity=0.5, perc_neighbors_use=0.5, betas=dict(spec.betas))
+               for spec in MOJU_SPECS]
+LAB14_MAX_DIFFERENCE = 500.0
+LAB14_DECLARED = [*[float(v) for row in MOJU_DEMAND for v in row],
+                  *[b for spec in MOJU_SPECS for b in spec.betas.values()],
+                  0.01, 0.5, 1000.0, 0.0001, 1.0, LAB14_MAX_DIFFERENCE]
+
+
+def lab14() -> Run:
+    return _moju(LAB14_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDLogisticRegressionNeighAttract(
+                     backend=b, potential_data=[copy.deepcopy(LAB14_SPECS)], land_use_types=MOJU_LUS))
+
+
+# lab20: lab16 (demand from the 2004 layers) with neighbour attraction/repulsion (percNeighborsUse 0.5,
+# affinity matrix: same class attracts, f and d repel) -- PotentialDLogisticRegressionNeighAttractRepulsion,
+# which writes tau_<lu> for DClueSLike.
+LAB20_SPECS = [NeighAttractSpec(const=spec.const, elasticity=spec.elasticity, perc_neighbors_use=0.5,
+                                betas=dict(spec.betas)) for spec in MOJU_SPECS]
+LAB20_AFFINITY = [[[1, -1, 0], [-1, 1, 0], [0, 0, 0]]]
+
+
+def lab20() -> Run:
+    return _moju(LAB15_MAX_DIFFERENCE, extra=["f04", "d04"], make_demand=_moju_two_dates,
+                 make_potential=lambda b: PotentialDLogisticRegressionNeighAttractRepulsion(
+                     backend=b, potential_data=[copy.deepcopy(LAB20_SPECS)], land_use_types=MOJU_LUS,
+                     affinity_matrix=copy.deepcopy(LAB20_AFFINITY)))
+
+
+# lab18: lab15's demand with PotentialDSampleBased (each cell scored against the cells currently in the
+# class, over continuous drivers) and DClueSLike (factorIteration 0.00001, maxDifference 5000; d may go
+# back to f).
+LAB18_SPECS = [
+    SampleBasedSpec(attributes_perc=["media_decl", "dist_area_", "dist_br", "dist_curua", "dist_rios_", "dist_estra"]),
+    SampleBasedSpec(attributes_perc=["media_decl", "dist_area_", "dist_curua"]),
+    SampleBasedSpec(),
+]
+LAB18_MAX_DIFFERENCE = 5000.0
+LAB18_DECLARED = [*[float(v) for row in MOJU_DEMAND for v in row], 100.0, 1000.0, 0.00001, 1.0,
+                  LAB18_MAX_DIFFERENCE]
+
+
+def lab18() -> Run:
+    return _moju(LAB18_MAX_DIFFERENCE,
+                 make_potential=lambda b: PotentialDSampleBased(
+                     backend=b, potential_data=[copy.deepcopy(LAB18_SPECS)], land_use_types=MOJU_LUS),
+                 make_allocation=lambda b, d: AllocationDClueSLike(
+                     backend=b, demand=d, land_use_types=MOJU_LUS, transition_matrix=copy.deepcopy(LAB21_TRANSITIONS),
+                     cell_area=1.0, max_difference=LAB18_MAX_DIFFERENCE, max_iteration=1000, factor_iteration=0.00001))
+
+
+# lab19: lab20 with AllocationDClueSNeighOrdering (lab20's transitions and maxDifference 300). The
+# allocation reads the tau_<lu> lab20's potential writes, in the convergence loop and in the ordering
+# block.
+def lab19() -> Run:
+    return _moju(LAB15_MAX_DIFFERENCE, extra=["f04", "d04"], make_demand=_moju_two_dates,
+                 make_potential=lambda b: PotentialDLogisticRegressionNeighAttractRepulsion(
+                     backend=b, potential_data=[copy.deepcopy(LAB20_SPECS)], land_use_types=MOJU_LUS,
+                     affinity_matrix=copy.deepcopy(LAB20_AFFINITY)),
+                 make_allocation=lambda b, d: AllocationDClueSNeighOrdering(
+                     backend=b, demand=d, land_use_types=MOJU_LUS,
+                     transition_matrix=[[[1, 1, 0], [0, 1, 0], [0, 0, 1]]],  # irreversible deforestation
+                     cell_area=1.0, max_difference=LAB15_MAX_DIFFERENCE, max_iteration=1000, factor_iteration=0.0001))
+
+
+# lab21: lab15's potential with AllocationDClueSNeighOrdering, maxDifference 500, and transitions
+# that let d go back to f. The allocation equals DClueSLike's; <lu>_out carries the ordering block.
+LAB21_MAX_DIFFERENCE = 500.0
+LAB21_TRANSITIONS = [[[1, 1, 0], [1, 1, 0], [0, 0, 1]]]
+LAB21_DECLARED = [*LAB15_DECLARED, LAB21_MAX_DIFFERENCE]
+
+
+def lab21() -> Run:
+    return _moju(LAB21_MAX_DIFFERENCE, make_allocation=lambda b, d: AllocationDClueSNeighOrdering(
+        backend=b, demand=d, land_use_types=MOJU_LUS, transition_matrix=copy.deepcopy(LAB21_TRANSITIONS),
+        cell_area=1.0, max_difference=LAB21_MAX_DIFFERENCE, max_iteration=1000, factor_iteration=0.0001))
 
 
 _MOJU_NO_DEMAND = LAB15_DECLARED[len(MOJU_DEMAND) * 3:]   # betas, elasticities and allocation constants
@@ -370,7 +595,18 @@ SCENARIOS: dict[str, Scenario] = {
     "lab05": Scenario("lab05", lambda: _spatial_lag({}, saturation=False, years=CSAC_YEARS, max_difference=1643.0,
                                                     demand_layers=["f2011", "d2011", "f2014", "d2014"],
                                                     demand_factory=_csac_three_dates), LAB05_DECLARED),
+    "lab08": Scenario("lab08", lab08, LAB08_DECLARED),
+    "lab09": Scenario("lab09", lab09, LAB09_DECLARED),
+    "lab10": Scenario("lab10", lab10, [*[float(v) for row in MOJU_DEMAND for v in row], 1.0, LAB13_MAX_DIFFERENCE]),
+    "lab11": Scenario("lab11", lab11, LAB11_DECLARED),
+    "lab12": Scenario("lab12", lab12, LAB11_DECLARED),
+    "lab13": Scenario("lab13", lab13, LAB15_DECLARED[:-3] + [LAB13_MAX_DIFFERENCE]),
+    "lab14": Scenario("lab14", lab14, LAB14_DECLARED),
     "lab15": Scenario("lab15", lab15, LAB15_DECLARED + [LAB15_MAX_DIFFERENCE]),
+    "lab18": Scenario("lab18", lab18, LAB18_DECLARED),
+    "lab19": Scenario("lab19", lab19, LAB16_DECLARED),   # lab20's values
+    "lab20": Scenario("lab20", lab20, LAB16_DECLARED),   # lab16's values; percNeighborsUse is 0.5
+    "lab21": Scenario("lab21", lab21, LAB21_DECLARED),
     "lab16": Scenario("lab16", lab16, LAB16_DECLARED),
     "lab17": Scenario("lab17", lab17, LAB17_DECLARED),
     "lab15_md10": Scenario("lab15", lambda: lab15(max_difference=10.0), LAB15_DECLARED,
