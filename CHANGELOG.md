@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- `requirements.lock` with every package at a version verified (Python 3.12, 2026-12-22) to reproduce every
+  number of the README, and `make install-lock`. `requirements.txt` keeps the open ranges.
+- `run.py`: the join with the golden no longer uses `rsuffix`, which pandas 3.1 deprecates. No number changes.
+- `CITATION.cff` and README: the concept DOI of this repository (10.5281/zenodo.23169807) and the DOI of v0.3.0.
+- README: Python 3.11 or later and a virtual environment in the quick start; download size (~40 MB) and run
+  times; "21 of 21" stated as at the published parameters, with the two allocations where the loop is
+  compared; the "Maximum error" of the log is compared only in lab03 and lab06; the provenance check
+  described as it works; figure caption (disslucc 0.6.0, agreement shown for the discrete model);
+  rounding of the max error of `lab01_md1643/cell_correction` (2.8e-02); repository tree.
+
 ## 0.3.0 (2026-12-06)
 
 All 21 LuccME labs validated against the TerraME goldens (was 10 of 21), with disslucc 0.6.0.
