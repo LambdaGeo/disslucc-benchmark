@@ -7,7 +7,7 @@ SHELL := /bin/bash
 PY ?= python3
 LAB ?=
 
-.PHONY: help install benchmark coverage references timing figure pins test clean
+.PHONY: help install install-lock benchmark coverage references timing figure pins test clean
 REPS ?= 5
 GOLDENS ?= ../luccme-goldens
 REF ?=
@@ -17,6 +17,7 @@ help:
 	@echo "disslucc-benchmark — Command Reference"
 	@echo "------------------------------------------------------------------"
 	@echo "  make install              Install disslucc (pinned) and dependencies"
+	@echo "  make install-lock         Install exact versions verified to reproduce the README (requirements.lock)"
 	@echo "  make benchmark            Run every scenario and compare with the goldens"
 	@echo "  make benchmark LAB=lab03  Run one scenario (names are in benchmarks/luccme_labs/labs.toml)"
 	@echo "  make coverage             Which of the 21 LuccME labs disslucc covers"
@@ -29,6 +30,9 @@ help:
 
 install:
 	$(PY) -m pip install -r requirements.txt
+
+install-lock:
+	$(PY) -m pip install -r requirements.lock
 
 benchmark:
 	$(PY) benchmarks/luccme_labs/run.py $(LAB)

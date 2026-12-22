@@ -62,7 +62,7 @@ def compare(name: str, spec: dict, scenario, result) -> dict:
     manifest = json.loads(files["manifest"].read_text())
     golden = pd.read_csv(files["golden"]).set_index(["year", "row", "col"]).sort_index()
     years = sorted(golden.index.get_level_values("year").unique())
-    joined = result.table.join(golden[result.table.columns], how="outer", rsuffix="_ref")
+    joined = result.table.join(golden[result.table.columns].add_suffix("_ref"), how="outer")
     out = {"cells": int(golden.groupby(level="year").size().iloc[0]), "years": f"{years[0]}–{years[-1]}", "columns": {}}
     # Same cells and years on both sides. A value can still be NaN: LuccME itself divides by zero in
     # some components (e.g. lab20's NeighAttractRepulsion on two cells); NaN on both sides counts as
